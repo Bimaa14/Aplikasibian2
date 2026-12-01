@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from lib.auth import require_user
 from lib.dates import today_iso
 from lib.db import db
-from models.finance import AccountsPayable, PayableCreate, PayableUpdate, PaymentInput
-from lib.debts import hydrate, pay, update_debt
+from models.finance import AccountsPayable, PayableCreate, PayableUpdate, PaymentInput, SupplierPayableSummary
+from lib.debts import hydrate, pay, summarize_debts_by_party, update_debt
 
 router = APIRouter(prefix="/payables", tags=["payables"], dependencies=[Depends(require_user)])
 
@@ -25,6 +25,11 @@ async def list_payables(status: Optional[str] = None):
         .to_list(1000)
     )
     return [AccountsPayable(**hydrate(d)) for d in docs]
+
+
+@router.get("/summary/by-supplier", response_model=List[SupplierPayableSummary])
+async def summarize_payables_by_supplier():
+    return await summarize_debts_by_party(db.accounts_payable, "supplier_id", "supplier_name", "total_debt")
 
 
 @router.post("", response_model=AccountsPayable, status_code=201)

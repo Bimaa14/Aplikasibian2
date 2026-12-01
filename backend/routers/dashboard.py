@@ -66,6 +66,13 @@ async def dashboard(year: int | None = Query(default=None, ge=1900, le=9999)):
         .sort("stock", 1)
         .to_list(5)
     )
+    barang_docs = await db.products.find(
+        {"active": {"$ne": False}, "type": "barang"},
+        {"_id": 0, "stock": 1, "cost_price": 1},
+    ).to_list(None)
+    ready_barang = [p for p in barang_docs if (p.get("stock") or 0) > 0]
+    stock_value = round(sum(float(p["stock"]) * float(p.get("cost_price") or 0) for p in ready_barang), 2)
+    stock_ready_qty = int(sum(int(p["stock"]) for p in ready_barang))
 
     base = datetime.strptime(today, "%Y-%m-%d")
     rev_by_key: dict = {}
@@ -100,6 +107,8 @@ async def dashboard(year: int | None = Query(default=None, ge=1900, le=9999)):
         years_available=sorted({int(e['date'][:4]) for e in events if e.get('date')} | {int(today[:4]), selected_year}, reverse=True),
         purchase_total=sum(p.get('amount', 0) for p in purchases),
         tire_qty_in=sum(p.get('qty', 0) for p in purchases),
+        stock_value=stock_value,
+        stock_ready_qty=stock_ready_qty,
         **totals,
         total_cost=total_cost,
         transaction_count=len(txs),

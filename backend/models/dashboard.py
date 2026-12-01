@@ -22,6 +22,8 @@ class DashboardStats(BaseModel):
     tire_qty_out: float
     purchase_total: float
     tire_qty_in: float
+    stock_value: float = 0
+    stock_ready_qty: int = 0
     total_revenue: float
     total_cost: float
     gross_profit: float  # DASHBOARD J4: laba tunai non-OIL/SERVICE + laba pembayaran piutang

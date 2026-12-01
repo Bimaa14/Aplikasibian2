@@ -9,5 +9,5 @@ export const NOTE_PRINT_STYLES = `
 export const NOTE_BANK_ACCOUNT = `<section class="bank-account" aria-label="Rekening pembayaran">
   <p>Bank BCA</p>
   <p>3761155405</p>
-  <p class="account-holder">A.N Wati Wulandari</p>
+  <p class="account-holder">A.N Warti Wulandari</p>
 </section>`;

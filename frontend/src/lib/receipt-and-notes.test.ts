@@ -105,6 +105,8 @@ describe('Mix payment formatting and single-page receipt/notes', () => {
     };
     const salesHtml = buildSalesNoteDocument(baseTx, DEFAULT_NOTE_SETTINGS);
     expect(salesHtml).toContain('Mix (Tunai Rp300.000,00 + Transfer BCA Rp200.000,00)');
+    expect(salesHtml).toContain('A.N Warti Wulandari');
+    expect(salesHtml).not.toContain('Wati Wulandari');
 
     const creditTx: Transaction = {
       ...baseTx,

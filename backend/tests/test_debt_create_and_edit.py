@@ -209,4 +209,49 @@ async def test_create_and_edit_payable_with_notes_and_partial_payment(isolated):
     assert updated["remaining"] == 600000
     assert updated["status"] == "partial"
     assert updated["note"] == "Koreksi distributor dan potongan faktur"
+
+    # Pay remaining partial invoice partially and add a second invoice + void invoice to verify /payables/summary/by-supplier
+    await api.post("/payables", json={
+        "supplier_id": "sup-2",
+        "invoice_number": "SUP-INV-02",
+        "amount": 500000,
+        "issued_date": issued,
+        "due_date": new_due,
+    })
+    void_p = (await api.post("/payables", json={
+        "supplier_id": "sup-1",
+        "invoice_number": "SUP-VOID",
+        "amount": 900000,
+        "issued_date": issued,
+        "due_date": new_due,
+    })).json()
+    await db.accounts_payable.update_one({"id": void_p["id"]}, {"$set": {"status": "void", "remaining": 0}})
+
+    sup_summary = (await api.get("/payables/summary/by-supplier")).json()
+    assert len(sup_summary) == 1
+    assert sup_summary[0]["supplier_id"] == "sup-2"
+    assert sup_summary[0]["supplier_name"] == "CV Oli Sejahtera"
+    assert sup_summary[0]["total_debt"] == 1500000
+    assert sup_summary[0]["total_paid"] == 400000
+    assert sup_summary[0]["outstanding"] == 1100000
+    assert sup_summary[0]["invoice_count"] == 2
+    await assert_clean(db)
+
+
+async def test_dashboard_stock_value_sums_ready_active_barang_capital(isolated):
+    db, api, user, _ = isolated
+    user["role"] = "admin"
+    await db.products.insert_many([
+        {"id": "p-ready-1", "type": "barang", "category": "TIRE", "sku": "T-1", "name": "Ban 1", "stock": 5, "cost_price": 400000, "selling_price": 500000, "service_fee": 0, "active": True},
+        {"id": "p-ready-2", "type": "barang", "category": "OIL", "sku": "O-1", "name": "Oli 1", "stock": 10, "cost_price": 50000, "selling_price": 75000, "service_fee": 0, "active": True},
+        {"id": "p-zero", "type": "barang", "category": "TIRE", "sku": "T-0", "name": "Ban Kosong", "stock": 0, "cost_price": 300000, "selling_price": 400000, "service_fee": 0, "active": True},
+        {"id": "p-inactive", "type": "barang", "category": "TIRE", "sku": "T-X", "name": "Ban Nonaktif", "stock": 4, "cost_price": 250000, "selling_price": 350000, "service_fee": 0, "active": False},
+        {"id": "p-jasa", "type": "jasa", "category": "SERVICE", "sku": "S-1", "name": "Spooring", "stock": 99, "cost_price": 100000, "selling_price": 200000, "service_fee": 20000, "active": True},
+    ])
+    res = await api.get("/dashboard")
+    assert res.status_code == 200, res.text
+    stats = res.json()
+    # 5 * 400.000 + 10 * 50.000 = 2.000.000 + 500.000 = 2.500.000; qty = 15 unit
+    assert stats["stock_value"] == 2500000
+    assert stats["stock_ready_qty"] == 15
     await assert_clean(db)

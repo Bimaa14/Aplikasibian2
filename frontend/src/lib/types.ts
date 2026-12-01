@@ -254,6 +254,8 @@ export interface DashboardStats {
   tire_qty_out: number;
   purchase_total: number;
   tire_qty_in: number;
+  stock_value?: number;
+  stock_ready_qty?: number;
   total_revenue: number;
   total_cost: number;
   gross_profit: number;

@@ -118,6 +118,15 @@ class AccountsPayable(DebtBase):
     invoice_number: str
 
 
+class SupplierPayableSummary(BaseModel):
+    supplier_id: Optional[str] = None
+    supplier_name: str = ''
+    total_debt: float = 0
+    total_paid: float = 0
+    outstanding: float = 0
+    invoice_count: int = 0
+
+
 class PayableCreate(BaseModel):
     supplier_id: str
     invoice_number: str = Field(min_length=1, max_length=100)

@@ -76,7 +76,7 @@ try {
         assert.equal(typography.shadow, 'none');
         if (payment_method !== 'credit') {
           const bank = page.getByRole('region', { name: 'Rekening pembayaran' });
-          assert.deepEqual(await bank.locator('p').allTextContents(), ['Bank BCA', '3761155405', 'A.N Wati Wulandari']);
+          assert.deepEqual(await bank.locator('p').allTextContents(), ['Bank BCA', '3761155405', 'A.N Warti Wulandari']);
           const bankBounds = await bank.boundingBox();
           const tableBounds = await page.locator('table').boundingBox();
           const totalsBounds = await page.locator('.totals').boundingBox();
@@ -96,7 +96,7 @@ try {
         assert.equal(result.images, 0, 'Receipt text must not be rasterized');
         if (payment_method !== 'credit') {
           assert.equal((result.text.match(/3761155405/g) || []).length, 1, 'Print the bank account once');
-          assert(result.text.includes('Bank BCA') && result.text.includes('A.N Wati Wulandari'));
+          assert(result.text.includes('Bank BCA') && result.text.includes('A.N Warti Wulandari'));
         }
         for (const item of tx.details) assert(result.text.includes(item.product_name));
         assert(result.text.includes('410.000,00'));

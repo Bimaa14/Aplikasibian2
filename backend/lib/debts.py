@@ -220,3 +220,34 @@ async def migrate_returned_debts():
     if ids:
         await db.accounts_receivable.update_many({'transaction_id': {'$in': ids}, 'status': {'$ne': 'void'}},
                                                 {'$set': {'status': 'void', 'remaining': 0, 'legacy_return_migrated': True}})
+
+
+async def summarize_debts_by_party(collection, id_field: str, name_field: str, total_field: str):
+    groups = {}
+    async for raw in collection.find({'status': {'$ne': 'void'}}, {'_id': 0}):
+        debt = hydrate(raw)
+        party_id = (debt.get(id_field) or '').strip()
+        party_name = ' '.join((debt.get(name_field) or '').split())
+        key = ('id', party_id) if party_id else ('name', party_name.casefold())
+        summary = groups.setdefault(
+            key,
+            {
+                id_field: party_id or None,
+                name_field: party_name,
+                total_field: 0,
+                'total_paid': 0,
+                'outstanding': 0,
+                'invoice_count': 0,
+            },
+        )
+        summary[total_field] += debt['amount']
+        summary['total_paid'] += debt['paid_amount']
+        summary['outstanding'] += debt['remaining']
+        summary['invoice_count'] += 1
+    return sorted(
+        (
+            {**s, **{k: round(s[k], 2) for k in (total_field, 'total_paid', 'outstanding')}}
+            for s in groups.values()
+        ),
+        key=lambda row: (-row['outstanding'], row[name_field].casefold()),
+    )

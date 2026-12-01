@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from lib.auth import require_user
 from lib.dates import today_iso
 from lib.db import db
-from lib.debts import hydrate, pay, update_debt
+from lib.debts import hydrate, pay, summarize_debts_by_party, update_debt
 from models.finance import (
     AccountsReceivable,
     CustomerReceivableSummary,
@@ -70,20 +70,7 @@ async def update_receivable(receivable_id: str, body: ReceivableUpdate, user: di
 
 @router.get('/summary/by-customer', response_model=list[CustomerReceivableSummary])
 async def summarize_receivables_by_customer():
-    groups = {}
-    async for raw in db.accounts_receivable.find({'status': {'$ne': 'void'}}, {'_id': 0}):
-        debt = hydrate(raw)
-        customer_id = (debt.get('customer_id') or '').strip()
-        customer_name = ' '.join((debt.get('customer_name') or '').split())
-        key = ('id', customer_id) if customer_id else ('name', customer_name.casefold())
-        summary = groups.setdefault(key, dict(customer_id=customer_id or None, customer_name=customer_name,
-                                             total_credit=0, total_paid=0, outstanding=0, invoice_count=0))
-        summary['total_credit'] += debt['amount']
-        summary['total_paid'] += debt['paid_amount']
-        summary['outstanding'] += debt['remaining']
-        summary['invoice_count'] += 1
-    return sorted(({**summary, **{key: round(summary[key], 2) for key in ('total_credit', 'total_paid', 'outstanding')}}
-                   for summary in groups.values()), key=lambda row: (-row['outstanding'], row['customer_name'].casefold()))
+    return await summarize_debts_by_party(db.accounts_receivable, 'customer_id', 'customer_name', 'total_credit')
 
 
 @router.post('/{receivable_id}/pay', response_model=AccountsReceivable)

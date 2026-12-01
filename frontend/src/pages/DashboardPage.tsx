@@ -162,6 +162,13 @@ export default function DashboardPage() {
             <KpiCard testid="kpi-tire-out" label="Ban Keluar" value={`${stats.tire_qty_out} unit`} sub={`Penjualan TIRE tunai dan tempo tahun ${stats.year}`} />
             <KpiCard testid="kpi-purchase" label="Pembelian Ban" value={formatIDR(stats.purchase_total)} sub="PURCHASE kategori TIRE pada tanggal barang masuk" />
             <KpiCard testid="kpi-tire-in" label="Ban Masuk" value={`${stats.tire_qty_in} unit`} sub={`PURCHASE kategori TIRE tahun ${stats.year}`} />
+            <KpiCard
+              testid="kpi-stock-value"
+              label="Nominal Stok"
+              value={formatIDR(stats.stock_value ?? 0)}
+              onClick={() => navigate("/produk")}
+              sub={`Total modal ${stats.stock_ready_qty ?? 0} unit barang ready`}
+            />
           </div>
 
           {/* Ringkasan umur tunggakan (aging) */}
