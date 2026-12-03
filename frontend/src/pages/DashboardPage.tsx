@@ -78,7 +78,7 @@ export default function DashboardPage() {
         </div>
         {stats ? (
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-sm text-muted-foreground">Tahun <select aria-label="Tahun dashboard" className="bk-control ml-1" value={year} onChange={(e) => setYear(Number(e.target.value))}>{stats.years_available.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground"><span>Tahun</span><select aria-label="Tahun dashboard" className="bk-control w-auto" value={year} onChange={(e) => setYear(Number(e.target.value))}>{stats.years_available.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
             <span className="text-sm text-muted-foreground" data-testid="dashboard-today-badge">{formatDate(stats.today)}</span>
             <Button data-testid="dashboard-open-pos" onClick={() => navigate('/pos')}>Buka kasir</Button>
           </div>

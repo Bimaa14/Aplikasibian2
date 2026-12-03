@@ -70,6 +70,9 @@ async def live_purchases():
     for entry in stock_ins:
         for item in entry.get('items', []):
             product = products.get(item['product_id'], {})
-            rows.append(dict(date=entry['date_key'], amount=item.get('subtotal', 0), qty=item.get('qty', 0),
-                             category=item.get('category') or product.get('category') or ''))
+            row = dict(date=entry['date_key'], amount=item.get('subtotal', 0), qty=item.get('qty', 0),
+                       category=item.get('category') or product.get('category') or '')
+            rows.append(row)
+            if entry.get('return_date'):
+                rows.append({**row, 'date': entry['return_date'], 'amount': -row['amount'], 'qty': -row['qty'], 'is_return': True})
     return rows

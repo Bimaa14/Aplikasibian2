@@ -96,8 +96,13 @@ async def live_events(include_imported=True):
                     ret_event['non_cash_amount'] = -e['non_cash_amount']
                 events.append(ret_event)
         if not imported and t['payment_method'] not in ('cash', 'credit'):
-            transfer_amt = t.get('transfer_amount') or 0 if t['payment_method'] == 'mix' else t['total_amount']
-            transfer_mth = t.get('transfer_method') or 'transfer_bca' if t['payment_method'] == 'mix' else t['payment_method']
+            if t['payment_method'] == 'mix':
+                transfer_amt = t.get('transfer_amount') or 0
+                transfer_mth = t.get('transfer_method') or 'transfer_bca'
+            else:
+                received = t.get('cash_received')
+                transfer_amt = float(received) if received is not None and n(received) > n(t['total_amount']) else t['total_amount']
+                transfer_mth = t['payment_method']
             transfer = dict(date=t['date_key'], kind='transfer', amount=transfer_amt, method=transfer_mth,
                             transaction_id=t['id'], origin='transaction')
             events.append(transfer)
@@ -139,11 +144,23 @@ async def live_events(include_imported=True):
                     if debt.get('return_date') and refund_amount:
                         events.append({**transfer, 'date': debt['return_date'],
                                        'amount': -float(n(transfer_amt) * refund_ratio), 'is_return': True})
-            if kind == 'credit_payment' and debt.get('return_date') and refund_amount:
-                events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(refund_amount),
-                                   profit=-sum(p.get('profit_amount', 0) for p in payments), is_return=True,
-                                   profit_allocation='invoice' if payments and all(
-                                       p.get('profit_allocation') == 'invoice' or p.get('is_down_payment') for p in payments) else None))
+            if debt.get('return_date') and refund_amount:
+                if kind == 'credit_payment':
+                    events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(refund_amount),
+                                       profit=-sum(p.get('profit_amount', 0) for p in payments), is_return=True,
+                                       profit_allocation='invoice' if payments and all(
+                                           p.get('profit_allocation') == 'invoice' or p.get('is_down_payment') for p in payments) else None))
+                elif kind == 'supplier_payment':
+                    events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(refund_amount), is_return=True))
+    async for entry in db.stock_in.find({'import_source': {'$exists': False}, 'payment_method': 'cash'}, {'_id': 0}):
+        purchase_amt = float(entry.get('total_amount') or 0)
+        if purchase_amt <= 0:
+            continue
+        sup_event = dict(date=entry['date_key'], kind='supplier_payment', amount=purchase_amt,
+                         supplier=entry.get('supplier_name') or '', stock_in_id=entry['id'], origin='stock_in_cash')
+        events.append(sup_event)
+        if entry.get('return_date'):
+            events.append({**sup_event, 'date': entry['return_date'], 'amount': -purchase_amt, 'is_return': True})
     async for e in db.expenses.find({'import_source': {'$exists': False}, 'report_excluded': {'$ne': True}}, {'_id': 0}):
         events.append(dict(date=e['date'], kind='expense', amount=e['amount'], category=e['category'],
                            description=e.get('description', ''), payment_source=e.get('payment_source', 'Cashier')))

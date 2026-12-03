@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Minus, PackagePlus, Plus, Search, Trash2 } from "lucide-react";
+import { Minus, PackagePlus, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,28 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost, apiPut } from "@/lib/api";
 import { formatDate, formatDateTime, formatIDR, getApiErrorMessage, todayLocalISO } from "@/lib/format";
-import type { Product, StockIn, Supplier } from "@/lib/types";
+import type { AccountsPayable, Product, StockIn, Supplier } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Line = { product: Product; qty: number; cost_price: number };
+
+function addDaysPreview(baseDate: string, days: number): string | null {
+  if (!baseDate || !Number.isInteger(days) || days < 1 || days > 3650) return null;
+  const dt = new Date(`${baseDate.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return null;
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function diffDays(baseDate: string | null | undefined, dueDate: string | null | undefined): string {
+  if (!baseDate || !dueDate) return "14";
+  const a = new Date(`${baseDate.slice(0, 10)}T12:00:00Z`);
+  const b = new Date(`${dueDate.slice(0, 10)}T12:00:00Z`);
+  const days = Math.round((b.getTime() - a.getTime()) / 86400000);
+  return Number.isInteger(days) && days >= 1 && days <= 3650 ? String(days) : "14";
+}
 
 export default function StockInPage() {
   const queryClient = useQueryClient();
@@ -23,7 +40,7 @@ export default function StockInPage() {
   const [supplierId, setSupplierId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(todayLocalISO());
-  const [dueDate, setDueDate] = useState("");
+  const [creditTermDays, setCreditTermDays] = useState("14");
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit'>('credit');
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
@@ -31,9 +48,23 @@ export default function StockInPage() {
   const [detail, setDetail] = useState<StockIn | null>(null);
   const [recordSearch, setRecordSearch] = useState("");
 
+  // Edit payment state
+  const [editing, setEditing] = useState<StockIn | null>(null);
+  const [editMethod, setEditMethod] = useState<'cash' | 'credit'>('credit');
+  const [editTermDays, setEditTermDays] = useState("14");
+  const [editInvoiceNumber, setEditInvoiceNumber] = useState("");
+  const [editInvoiceDate, setEditInvoiceDate] = useState("");
+  const [editNote, setEditNote] = useState("");
+
+  // Return state
+  const [returning, setReturning] = useState<StockIn | null>(null);
+  const [returnReason, setReturnReason] = useState("Retur barang ke distributor");
+  const [refundConfirmed, setRefundConfirmed] = useState(false);
+
   const stockInQuery = useQuery({ queryKey: ["stock-in"], queryFn: () => apiGet<StockIn[]>("/stock-in") });
   const suppliersQuery = useQuery({ queryKey: ["suppliers"], queryFn: () => apiGet<Supplier[]>("/suppliers") });
   const productsQuery = useQuery({ queryKey: ["products"], queryFn: () => apiGet<Product[]>("/products") });
+  const payablesQuery = useQuery({ queryKey: ["payables"], queryFn: () => apiGet<AccountsPayable[]>("/payables") });
 
   const barang = useMemo(() => (productsQuery.data ?? []).filter((p) => p.type === "barang"), [productsQuery.data]);
   const candidates = useMemo(() => {
@@ -45,8 +76,22 @@ export default function StockInPage() {
     );
   }, [barang, lines, search]);
 
+  const termDays = Number(creditTermDays);
+  const termInvalid = paymentMethod === 'credit' && (!Number.isInteger(termDays) || termDays < 1 || termDays > 3650);
+  const dueDatePreview = paymentMethod === 'credit' ? addDaysPreview(invoiceDate, termDays) : null;
+
+  const editTermNum = Number(editTermDays);
+  const editTermInvalid = editMethod === 'credit' && (!Number.isInteger(editTermNum) || editTermNum < 1 || editTermNum > 3650);
+  const editDueDatePreview = editMethod === 'credit' ? addDaysPreview(editInvoiceDate, editTermNum) : null;
+
   const total = lines.reduce((sum, l) => sum + l.qty * l.cost_price, 0);
-  const formValid = supplierId !== "" && invoiceNumber.trim() !== "" && invoiceDate !== "" && (paymentMethod === 'cash' || dueDate !== "") && lines.length > 0;
+  const formValid = supplierId !== "" && invoiceNumber.trim() !== "" && invoiceDate !== "" && !termInvalid && lines.length > 0;
+
+  function invalidateFinance() {
+    for (const key of ["stock-in", "products", "payables", "payables-summary", "dashboard", "books-daily", "books-monthly", "excel-report", "excel-reports", "reports"]) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  }
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -55,28 +100,87 @@ export default function StockInPage() {
         invoice_number: invoiceNumber.trim(),
         invoice_date: invoiceDate,
         payment_method: paymentMethod,
-        due_date: paymentMethod === 'credit' ? dueDate : null,
+        credit_term_days: paymentMethod === 'credit' ? termDays : null,
         note: note.trim(),
         items: lines.map((l) => ({ product_id: l.product.id, qty: l.qty, cost_price: l.cost_price })),
       }),
     onSuccess: (rec) => {
-      toast.success(`Stok masuk ${rec.reference} tersimpan. ${rec.payment_method === 'cash' ? 'Pembelian tunai lunas.' : 'Hutang dibuat.'}`);
+      toast.success(`Stok masuk ${rec.reference} tersimpan. ${rec.payment_method === 'cash' ? 'Pembelian tunai mengurangi saldo modal.' : 'Hutang dibuat.'}`);
       setDialogOpen(false);
       setSupplierId("");
       setInvoiceNumber("");
       setInvoiceDate(todayLocalISO());
-      setDueDate("");
+      setCreditTermDays("14");
       setPaymentMethod('credit');
       setNote("");
       setLines([]);
       setSearch("");
-      void queryClient.invalidateQueries({ queryKey: ["stock-in"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-      void queryClient.invalidateQueries({ queryKey: ["payables"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidateFinance();
     },
     onError: (error) => toast.error(getApiErrorMessage(error)),
   });
+
+  const editMutation = useMutation({
+    mutationFn: () =>
+      apiPut<StockIn>(`/stock-in/${editing!.id}/payment`, {
+        payment_method: editMethod,
+        credit_term_days: editMethod === 'credit' ? editTermNum : null,
+        invoice_number: editInvoiceNumber.trim(),
+        invoice_date: editInvoiceDate || undefined,
+        note: editNote.trim(),
+      }),
+    onSuccess: (rec) => {
+      toast.success(
+        rec.payment_method === 'credit'
+          ? `Pembayaran ${rec.reference} diubah ke Tempo (jatuh tempo ${formatDate(rec.due_date)}).`
+          : `Pembayaran ${rec.reference} diubah ke Tunai (lunas).`,
+      );
+      setEditing(null);
+      if (detail?.id === rec.id) setDetail(rec);
+      invalidateFinance();
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+
+  const returnMutation = useMutation({
+    mutationFn: () =>
+      apiPost<StockIn>(`/stock-in/${returning!.id}/return`, {
+        reason: returnReason.trim(),
+        refund_confirmed: refundConfirmed,
+      }),
+    onSuccess: (rec) => {
+      toast.success(`Pembelian ${rec.reference} berhasil diretur. Stok barang telah dikurangi.`);
+      setReturning(null);
+      if (detail?.id === rec.id) setDetail(rec);
+      invalidateFinance();
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+
+  function openEdit(r: StockIn) {
+    setEditing(r);
+    setEditMethod(r.payment_method ?? 'credit');
+    setEditTermDays(r.credit_term_days ? String(r.credit_term_days) : diffDays(r.invoice_date ?? r.date_key, r.due_date));
+    setEditInvoiceNumber(r.invoice_number);
+    setEditInvoiceDate(r.invoice_date ?? r.date_key);
+    setEditNote(r.note ?? "");
+  }
+
+  function openReturn(r: StockIn) {
+    setReturning(r);
+    setReturnReason("Retur barang ke distributor");
+    setRefundConfirmed(false);
+  }
+
+  const returningRefundAmount = useMemo(() => {
+    if (!returning) return 0;
+    if (returning.payment_method === 'cash') return returning.total_amount;
+    if (returning.payable_id) {
+      const debt = (payablesQuery.data ?? []).find((p) => p.id === returning.payable_id);
+      return debt?.paid_amount ?? 0;
+    }
+    return 0;
+  }, [returning, payablesQuery.data]);
 
   const allRecords = stockInQuery.data ?? [];
   const records = allRecords.filter(r => [r.reference, r.invoice_number, r.supplier_name].join(" ").toLowerCase().includes(recordSearch.trim().toLowerCase()));
@@ -87,10 +191,10 @@ export default function StockInPage() {
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">Stok Masuk</h1>
           <p className="text-sm text-muted-foreground">
-            Catat pembelian dari distributor, perbarui stok, dan simpan harga modal.
+            Catat pembelian dari distributor, perbarui stok, dan simpan harga modal. Pembelian tunai mengurangi saldo modal toko.
           </p>
         </div>
-        <Button data-testid="stock-in-add-button" onClick={() => setDialogOpen(true)}>
+        <Button className="min-h-11" data-testid="stock-in-add-button" onClick={() => setDialogOpen(true)}>
           <PackagePlus className="size-4" /> Catat barang masuk
         </Button>
       </div>
@@ -113,7 +217,7 @@ export default function StockInPage() {
           description={allRecords.length ? "Ubah kata pencarian untuk melihat pembelian lainnya." : "Pilih Catat barang masuk untuk menambah stok dari distributor."}
         />
       ) : (
-        <div className="data-panel" data-testid="stock-in-table">
+        <div className="data-panel overflow-x-auto" data-testid="stock-in-table">
           <Table>
             <TableHeader>
               <TableRow>
@@ -128,38 +232,82 @@ export default function StockInPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {records.map((r) => (
-                <TableRow key={r.id} data-testid={`stock-in-row-${r.reference.toLowerCase()}`}>
-                  <TableCell className="font-mono text-xs">{r.reference}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatDateTime(r.date)}</TableCell>
-                  <TableCell className="min-w-40 max-w-64 whitespace-normal text-sm font-semibold">{r.supplier_name}</TableCell>
-                  <TableCell className="font-mono text-xs">{r.invoice_number}</TableCell>
-                  <TableCell className="text-right text-sm">{r.items.length}</TableCell>
-                  <TableCell className="text-sm">{r.payment_method === 'cash' ? 'Tunai (lunas)' : formatDate(r.due_date)}</TableCell>
-                  <TableCell className="text-right font-mono text-sm">{formatIDR(r.total_amount)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      data-testid={`stock-in-detail-btn-${r.reference.toLowerCase()}`}
-                      onClick={() => setDetail(r)}
-                    >
-                      Detail
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {records.map((r) => {
+                const isReturned = r.status === 'returned';
+                return (
+                  <TableRow key={r.id} data-testid={`stock-in-row-${r.reference.toLowerCase()}`}>
+                    <TableCell className="font-mono text-xs">
+                      {r.reference}
+                      {isReturned && (
+                        <Badge variant="destructive" className="ml-2 rounded text-[10px]" data-testid={`stock-in-returned-badge-${r.reference.toLowerCase()}`}>
+                          Retur
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{formatDateTime(r.date)}</TableCell>
+                    <TableCell className="min-w-40 max-w-64 whitespace-normal text-sm font-semibold">{r.supplier_name}</TableCell>
+                    <TableCell className="font-mono text-xs">{r.invoice_number}</TableCell>
+                    <TableCell className="text-right text-sm">{r.items.length}</TableCell>
+                    <TableCell className="text-sm">
+                      {isReturned
+                        ? `Diretur (${formatDate(r.return_date)})`
+                        : r.payment_method === 'cash'
+                          ? 'Tunai (lunas)'
+                          : `${formatDate(r.due_date)}${r.credit_term_days ? ` (${r.credit_term_days} hr)` : ''}`}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm">{formatIDR(r.total_amount)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11"
+                          data-testid={`stock-in-detail-btn-${r.reference.toLowerCase()}`}
+                          onClick={() => setDetail(r)}
+                        >
+                          Detail
+                        </Button>
+                        {!isReturned && (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Ubah pembayaran ${r.reference}`}
+                              title="Ubah metode pembayaran"
+                              data-testid={`stock-in-edit-btn-${r.reference.toLowerCase()}`}
+                              onClick={() => openEdit(r)}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Retur ${r.reference}`}
+                              title="Retur pembelian"
+                              data-testid={`stock-in-return-btn-${r.reference.toLowerCase()}`}
+                              onClick={() => openReturn(r)}
+                            >
+                              <RotateCcw className="size-4 text-red-700 dark:text-red-400" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
       )}
 
+      {/* Dialog Catat Barang Masuk */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl" data-testid="stock-in-form-dialog">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl" data-testid="stock-in-form-dialog">
           <DialogHeader>
             <DialogTitle>Catat Barang Masuk</DialogTitle>
             <DialogDescription>
-              Pembelian tunai dicatat lunas. Pembelian tempo membuat hutang distributor.
+              Pembelian tunai langsung lunas dan mengurangi saldo modal. Pembelian tempo membuat hutang distributor sesuai tenor.
             </DialogDescription>
           </DialogHeader>
 
@@ -208,19 +356,30 @@ export default function StockInPage() {
                 <option value="cash">Tunai (lunas)</option>
               </select>
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="stock-in-due">Jatuh tempo hutang</Label>
-              <Input
-                id="stock-in-due"
-                data-testid="stock-in-due-input"
-                type="date"
-                min={todayLocalISO()}
-                value={dueDate}
-                disabled={paymentMethod === 'cash'}
-                onChange={(e) => setDueDate(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Wajib untuk pembelian tempo. Pembelian tunai tidak memiliki jatuh tempo.</p>
-            </div>
+            {paymentMethod === 'credit' && (
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="stock-in-term-days">Tenor tempo (hari)</Label>
+                <Input
+                  id="stock-in-term-days"
+                  data-testid="stock-in-term-days"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  aria-invalid={termInvalid}
+                  value={creditTermDays}
+                  onChange={(e) => setCreditTermDays(e.target.value)}
+                />
+                <p className={cn("text-xs", termInvalid ? "text-destructive" : "text-muted-foreground")} data-testid="stock-in-due-preview">
+                  {termInvalid
+                    ? "Isi tenor 1 sampai 3650 hari, tanpa desimal."
+                    : dueDatePreview
+                      ? `Jatuh tempo: ${dueDatePreview}`
+                      : "Jatuh tempo dihitung dari tanggal faktur."}
+                </p>
+              </div>
+            )}
           </div>
           {suppliersQuery.isError && <ErrorBlock error={suppliersQuery.error} onRetry={() => void suppliersQuery.refetch()} />}
 
@@ -265,21 +424,21 @@ export default function StockInPage() {
           </div>
 
           {lines.length > 0 ? (
-            <div className="rounded-lg border border-border" data-testid="stock-in-lines">
+            <div className="rounded-lg border border-border overflow-x-auto" data-testid="stock-in-lines">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Barang</TableHead>
-                    <TableHead className="w-32 text-center">Qty</TableHead>
-                    <TableHead className="w-40">Modal / unit</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
+                    <TableHead className="w-28 text-center">Qty</TableHead>
+                    <TableHead className="w-36">Modal / unit</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Subtotal</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {lines.map((l, idx) => (
                     <TableRow key={l.product.id} data-testid={`stock-in-line-${l.product.sku.toLowerCase()}`}>
-                      <TableCell className="text-sm">
+                      <TableCell className="min-w-44 whitespace-normal text-sm">
                         <p className="font-medium">{l.product.name}</p>
                         <p className="font-mono text-xs text-muted-foreground">
                           {l.product.sku} · stok {l.product.stock} → {l.product.stock + l.qty}
@@ -313,7 +472,7 @@ export default function StockInPage() {
                                 )
                               )
                             }
-                            className="w-16 text-center"
+                            className="w-14 text-center"
                           />
                           <Button
                             aria-label={`Tambah jumlah ${l.product.name}`}
@@ -340,10 +499,10 @@ export default function StockInPage() {
                               prev.map((x, i) => (i === idx ? { ...x, cost_price: Number(e.target.value || 0) } : x))
                             )
                           }
-                          className="min-w-32"
+                          className="w-28 sm:w-32 font-mono"
                         />
                       </TableCell>
-                      <TableCell className="text-right font-mono text-sm">
+                      <TableCell className="text-right font-mono text-sm whitespace-nowrap">
                         {formatIDR(l.qty * l.cost_price)}
                       </TableCell>
                       <TableCell>
@@ -362,7 +521,7 @@ export default function StockInPage() {
                 </TableBody>
               </Table>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/40 px-4 py-4">
-                <span className="text-sm font-semibold">{paymentMethod === 'cash' ? 'Total Pembelian Tunai' : 'Total Hutang yang Dibuat'}</span>
+                <span className="text-sm font-semibold">{paymentMethod === 'cash' ? 'Total Pembelian Tunai (mengurangi modal)' : 'Total Hutang yang Dibuat'}</span>
                 <span className="font-mono font-bold text-primary" data-testid="stock-in-total">
                   {formatIDR(total)}
                 </span>
@@ -399,6 +558,7 @@ export default function StockInPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Dialog Detail Stok Masuk */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" data-testid="stock-in-detail-dialog">
           <DialogHeader>
@@ -409,6 +569,11 @@ export default function StockInPage() {
           </DialogHeader>
           {detail ? (
             <div className="space-y-3">
+              {detail.status === 'returned' && (
+                <p className="bk-notice text-xs" data-testid="stock-in-detail-returned-notice">
+                  Pembelian ini telah diretur pada {formatDate(detail.return_date)} ({detail.return_reason || 'Retur'}).
+                </p>
+              )}
               <div className="divide-y divide-border rounded-lg border border-border">
                 {detail.items.map((it, index) => (
                   <div key={`${it.product_id}-${index}`} className="flex flex-wrap items-start justify-between gap-3 px-3 py-3 text-sm">
@@ -432,16 +597,193 @@ export default function StockInPage() {
               </div>
               <div className="flex flex-wrap justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">Jatuh Tempo</span>
-                <span>{formatDate(detail.due_date)}</span>
+                <span>{detail.payment_method === 'cash' ? '-' : formatDate(detail.due_date)}</span>
               </div>
               {detail.note ? (
                 <p className="rounded-md bg-secondary/50 p-2 text-xs text-muted-foreground">{detail.note}</p>
               ) : null}
               <Badge variant="outline" className="rounded-md">
-                {detail.payment_method === 'cash' ? 'Tunai (lunas)' : 'Hutang otomatis tercatat di halaman Piutang & Hutang'}
+                {detail.status === 'returned'
+                  ? 'Retur pembelian selesai'
+                  : detail.payment_method === 'cash'
+                    ? 'Tunai (mengurangi saldo modal)'
+                    : 'Hutang otomatis tercatat di halaman Piutang & Hutang'}
               </Badge>
+              {detail.status !== 'returned' && (
+                <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                  <Button variant="outline" className="min-h-11" onClick={() => openEdit(detail)}>
+                    <Pencil className="size-4" /> Ubah pembayaran
+                  </Button>
+                  <Button variant="destructive" className="min-h-11" onClick={() => openReturn(detail)}>
+                    <RotateCcw className="size-4" /> Retur pembelian
+                  </Button>
+                </div>
+              )}
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Edit Metode Pembayaran (Cash <-> Tempo) */}
+      <Dialog open={!!editing} onOpenChange={(o) => !o && !editMutation.isPending && setEditing(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="stock-in-edit-dialog">
+          <DialogHeader>
+            <DialogTitle>Ubah Pembayaran {editing?.reference}</DialogTitle>
+            <DialogDescription>
+              Ubah pembelian tunai menjadi tempo (membuat hutang distributor), atau sebaliknya bila belum ada cicilan.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!editTermInvalid && editInvoiceNumber.trim()) editMutation.mutate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="stock-in-edit-method">Metode pembayaran</Label>
+              <select
+                id="stock-in-edit-method"
+                className="bk-control"
+                data-testid="stock-in-edit-method-select"
+                value={editMethod}
+                disabled={editMutation.isPending}
+                onChange={(e) => setEditMethod(e.target.value as 'cash' | 'credit')}
+              >
+                <option value="credit">Tempo (buat hutang distributor)</option>
+                <option value="cash">Tunai (lunas, kurangi modal)</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="stock-in-edit-invoice">Nomor faktur</Label>
+              <Input
+                id="stock-in-edit-invoice"
+                data-testid="stock-in-edit-invoice-input"
+                value={editInvoiceNumber}
+                required
+                disabled={editMutation.isPending}
+                onChange={(e) => setEditInvoiceNumber(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="stock-in-edit-date">Tanggal faktur</Label>
+              <Input
+                id="stock-in-edit-date"
+                data-testid="stock-in-edit-date-input"
+                type="date"
+                value={editInvoiceDate}
+                required
+                disabled={editMutation.isPending}
+                onChange={(e) => setEditInvoiceDate(e.target.value)}
+              />
+            </div>
+            {editMethod === 'credit' && (
+              <div className="space-y-2">
+                <Label htmlFor="stock-in-edit-term">Tenor tempo (hari)</Label>
+                <Input
+                  id="stock-in-edit-term"
+                  data-testid="stock-in-edit-term-days"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  aria-invalid={editTermInvalid}
+                  value={editTermDays}
+                  disabled={editMutation.isPending}
+                  onChange={(e) => setEditTermDays(e.target.value)}
+                />
+                <p className={cn("text-xs", editTermInvalid ? "text-destructive" : "text-muted-foreground")} data-testid="stock-in-edit-due-preview">
+                  {editTermInvalid
+                    ? "Isi tenor 1 sampai 3650 hari, tanpa desimal."
+                    : editDueDatePreview
+                      ? `Jatuh tempo: ${editDueDatePreview}`
+                      : "Jatuh tempo dihitung dari tanggal faktur."}
+                </p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="stock-in-edit-note">Catatan</Label>
+              <Input
+                id="stock-in-edit-note"
+                data-testid="stock-in-edit-note-input"
+                value={editNote}
+                disabled={editMutation.isPending}
+                onChange={(e) => setEditNote(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" className="min-h-11" disabled={editMutation.isPending} onClick={() => setEditing(null)}>
+                Batal
+              </Button>
+              <Button type="submit" className="min-h-11" data-testid="stock-in-edit-submit" disabled={editMutation.isPending || editTermInvalid || !editInvoiceNumber.trim()}>
+                {editMutation.isPending ? "Menyimpan…" : "Simpan perubahan"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Retur Pembelian Stok Masuk */}
+      <Dialog open={!!returning} onOpenChange={(o) => !o && !returnMutation.isPending && setReturning(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="stock-in-return-dialog">
+          <DialogHeader>
+            <DialogTitle>Retur Pembelian {returning?.reference}</DialogTitle>
+            <DialogDescription>
+              Stok seluruh barang pada pembelian ini akan dikurangi kembali, dan hutang/pembayaran terkait akan dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (returnReason.trim().length >= 3 && (returningRefundAmount === 0 || refundConfirmed)) {
+                returnMutation.mutate();
+              }
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="stock-in-return-reason">Alasan retur</Label>
+              <Input
+                id="stock-in-return-reason"
+                data-testid="stock-in-return-reason"
+                value={returnReason}
+                minLength={3}
+                required
+                disabled={returnMutation.isPending}
+                onChange={(e) => setReturnReason(e.target.value)}
+              />
+            </div>
+            {returningRefundAmount > 0 && (
+              <label className="bk-notice flex min-h-11 items-start gap-3 text-xs">
+                <input
+                  type="checkbox"
+                  data-testid="stock-in-return-refund-confirm"
+                  checked={refundConfirmed}
+                  disabled={returnMutation.isPending}
+                  onChange={(e) => setRefundConfirmed(e.target.checked)}
+                  className="mt-1"
+                />
+                <span>
+                  Saya mengonfirmasi pengembalian dana sebesar <b>{formatIDR(returningRefundAmount)}</b> dari distributor. Saldo modal akan dikembalikan pada tanggal retur.
+                </span>
+              </label>
+            )}
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" className="min-h-11" disabled={returnMutation.isPending} onClick={() => setReturning(null)}>
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                className="min-h-11"
+                data-testid="stock-in-return-submit"
+                disabled={returnMutation.isPending || returnReason.trim().length < 3 || (returningRefundAmount > 0 && !refundConfirmed)}
+              >
+                {returnMutation.isPending ? "Memproses…" : "Konfirmasi retur"}
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

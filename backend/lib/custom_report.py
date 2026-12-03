@@ -56,7 +56,7 @@ async def get_data_report(month, kind='sales', owner=None, category=None, tax=No
     else:
         async for e in db.purchase_history.find({'invoice_date': bounds}, {'_id': 0}):
             append(e)
-        async for record in db.stock_in.find({'invoice_date': bounds}, {'_id': 0}):
+        async for record in db.stock_in.find({'invoice_date': bounds, 'status': {'$ne': 'returned'}}, {'_id': 0}):
             for item in record['items']:
                 e = {**item, 'date': record['date_key'], 'invoice_date': record['invoice_date'], 'invoice': record['invoice_number'],
                      'supplier': record['supplier_name'], 'amount': item['subtotal']}

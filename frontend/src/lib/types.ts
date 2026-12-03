@@ -123,9 +123,14 @@ export interface StockIn {
   supplier_name: string;
   invoice_number: string;
   due_date: string | null;
+  credit_term_days?: number | null;
   total_amount: number;
   note: string;
   payable_id: string | null;
+  status?: 'completed' | 'returned';
+  return_date?: string | null;
+  return_reason?: string;
+  refund_amount?: number;
   items: StockInItem[];
 }
 

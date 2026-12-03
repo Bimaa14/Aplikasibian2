@@ -121,5 +121,10 @@ describe('Mix payment formatting and single-page receipt/notes', () => {
     };
     const creditHtml = buildSalesNoteDocument(creditTx, DEFAULT_NOTE_SETTINGS);
     expect(creditHtml).toContain('Mix (Tunai Rp50.000,00 + QRIS Rp150.000,00)');
+    expect(creditHtml).toContain('<header class="heading">');
+    expect(creditHtml).toContain('font-size:12pt');
+    expect(creditHtml).toContain('.store-name { font-size:11pt; font-weight:700; }');
+    expect(creditHtml).not.toContain('font-size:18pt');
+    expect(creditHtml).not.toContain('SEDIA BAN BARU');
   });
 });
