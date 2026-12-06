@@ -4,6 +4,7 @@ import math
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
+from decimal import Decimal, ROUND_CEILING
 from lib.auth import require_admin
 from lib.db import db
 from lib.dates import today_iso
@@ -109,8 +110,16 @@ async def live_events(include_imported=True):
             if t.get('return_date'):
                 events.append({**transfer, 'date': t['return_date'], 'amount': -transfer['amount'], 'is_return': True})
     tx_lookup = {t['id']: t for t in txs}
-    for collection, kind in [(db.accounts_receivable, 'credit_payment'), (db.accounts_payable, 'supplier_payment')]:
-        async for debt in collection.find({}, {'_id': 0}):
+    ar_docs = await db.accounts_receivable.find({}, {'_id': 0}).to_list(None)
+    ap_docs = await db.accounts_payable.find({}, {'_id': 0}).to_list(None)
+    missing_tx_ids = [d['transaction_id'] for d in ar_docs if d.get('transaction_id') and d['transaction_id'] not in tx_lookup]
+    if missing_tx_ids:
+        for extra_tx in await db.transactions.find({'id': {'$in': missing_tx_ids}}, {'_id': 0}).to_list(None):
+            tx_lookup[extra_tx['id']] = extra_tx
+        for extra_detail in await db.transaction_details.find({'transaction_id': {'$in': missing_tx_ids}}, {'_id': 0}).to_list(None):
+            by_tx.setdefault(extra_detail['transaction_id'], []).append(extra_detail)
+    for docs_list, kind in [(ar_docs, 'credit_payment'), (ap_docs, 'supplier_payment')]:
+        for debt in docs_list:
             transaction = tx_lookup.get(debt.get('transaction_id'), {})
             meta = dict(transaction_id=debt.get('transaction_id'), customer=debt.get('customer_name') or '',
                         invoice_date=transaction.get('date_key') or debt.get('issued_date'),
@@ -129,27 +138,95 @@ async def live_events(include_imported=True):
                     refund_ratio = refund_amount / included_amount if included_amount else n(0)
                 else:
                     refund_amount, refund_ratio = n(0), n(0)
+
+            oil_ratio = Decimal(0)
+            remaining_oil_profit = Decimal(0)
+            oil_owner = None
+            is_manual_oil_debt = False
+            if kind == 'credit_payment' and debt.get('transaction_id'):
+                tx_lines = by_tx.get(debt['transaction_id'], [])
+                tx_total = n(transaction.get('total_amount') or debt.get('amount') or 0)
+                oil_subtotal = Decimal(0)
+                oil_owners = set()
+                for line in tx_lines:
+                    if (line.get('category') or '').upper() == 'OIL':
+                        sub = n(line.get('subtotal', 0))
+                        oil_subtotal += sub
+                        raw_cost = line.get('source_cost_price') if line.get('source_cost_price') is not None else line.get('cost_price', 0)
+                        unit_cost = (
+                            n(line['spreadsheet_cost'])
+                            if line.get('spreadsheet_cost')
+                            else (n(raw_cost) / 5000).to_integral_value(rounding=ROUND_CEILING) * 5000
+                        )
+                        remaining_oil_profit += max(Decimal(0), sub - unit_cost * n(line.get('qty', 0)))
+                        if line.get('owner'):
+                            oil_owners.add(line['owner'])
+                if tx_total > 0 and oil_subtotal > 0:
+                    oil_ratio = min(Decimal(1), oil_subtotal / tx_total)
+                if len(oil_owners) == 1:
+                    oil_owner = next(iter(oil_owners))
+            elif kind == 'credit_payment' and (debt.get('category') or '').upper() == 'OIL':
+                oil_ratio = Decimal(1)
+                is_manual_oil_debt = True
+
+            recognized_oil_profit_total = Decimal(0)
+            recognized_non_oil_profit_total = Decimal(0)
+            deferred_non_oil_profit = Decimal(0)
             for p in payments:
-                events.append(dict(**meta, date=p['payment_date'], kind=kind, amount=p['amount'],
-                                   profit=p.get('profit_amount', 0), method=p.get('method', 'cash'),
-                                   cash_amount=p.get('cash_amount'), transfer_amount=p.get('transfer_amount'),
-                                   transfer_method=p.get('transfer_method'), payment_id=p.get('id'),
-                                   profit_allocation=p.get('profit_allocation') or ('invoice' if p.get('is_down_payment') else None)))
+                pay_amt = n(p['amount'])
+                oil_amt = (pay_amt * oil_ratio).quantize(Decimal('0.01')) if oil_ratio > 0 else Decimal(0)
+                non_oil_amt = pay_amt - oil_amt
+                base_payment_fields = dict(
+                    **meta, date=p['payment_date'], kind=kind,
+                    method=p.get('method', 'cash'),
+                    cash_amount=p.get('cash_amount'), transfer_amount=p.get('transfer_amount'),
+                    transfer_method=p.get('transfer_method'), payment_id=p.get('id'),
+                    profit_allocation=p.get('profit_allocation') or ('invoice' if p.get('is_down_payment') else None),
+                )
+                if non_oil_amt > 0 or oil_ratio == 0:
+                    if oil_ratio > 0:
+                        avail_non_oil_profit = n(p.get('profit_amount', 0)) + deferred_non_oil_profit
+                        non_oil_profit_part = min(non_oil_amt, avail_non_oil_profit)
+                        deferred_non_oil_profit = max(Decimal(0), avail_non_oil_profit - non_oil_profit_part)
+                    else:
+                        non_oil_profit_part = n(p.get('profit_amount', 0))
+                    recognized_non_oil_profit_total += non_oil_profit_part
+                    events.append(dict(**base_payment_fields, amount=float(non_oil_amt), profit=float(non_oil_profit_part)))
+                if oil_amt > 0:
+                    if is_manual_oil_debt:
+                        oil_profit_part = min(oil_amt, n(p.get('profit_amount', 0)))
+                    else:
+                        oil_profit_part = min(oil_amt, remaining_oil_profit)
+                        remaining_oil_profit = max(Decimal(0), remaining_oil_profit - oil_profit_part)
+                    recognized_oil_profit_total += oil_profit_part
+                    events.append(dict(**base_payment_fields, category='OIL', owner=oil_owner,
+                                       amount=float(oil_amt), profit=float(oil_profit_part)))
                 if kind == 'credit_payment' and p.get('method', 'cash') != 'cash':
-                    transfer_amt = p.get('transfer_amount') or 0 if p.get('method') == 'mix' else p['amount']
-                    transfer_mth = p.get('transfer_method') or 'transfer_bca' if p.get('method') == 'mix' else p['method']
-                    transfer = dict(**meta, date=p['payment_date'], kind='transfer', amount=transfer_amt,
-                                    method=transfer_mth, payment_id=p.get('id'), origin='credit_payment')
-                    events.append(transfer)
-                    if debt.get('return_date') and refund_amount:
-                        events.append({**transfer, 'date': debt['return_date'],
-                                       'amount': -float(n(transfer_amt) * refund_ratio), 'is_return': True})
+                    raw_transfer_amt = n(p.get('transfer_amount') or 0) if p.get('method') == 'mix' else pay_amt
+                    non_oil_transfer = (raw_transfer_amt * (Decimal(1) - oil_ratio)).quantize(Decimal('0.01'))
+                    if non_oil_transfer > 0:
+                        transfer_mth = p.get('transfer_method') or 'transfer_bca' if p.get('method') == 'mix' else p['method']
+                        transfer = dict(**meta, date=p['payment_date'], kind='transfer', amount=float(non_oil_transfer),
+                                        method=transfer_mth, payment_id=p.get('id'), origin='credit_payment')
+                        events.append(transfer)
+                        if debt.get('return_date') and refund_amount:
+                            events.append({**transfer, 'date': debt['return_date'],
+                                           'amount': -float(non_oil_transfer * refund_ratio), 'is_return': True})
             if debt.get('return_date') and refund_amount:
                 if kind == 'credit_payment':
-                    events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(refund_amount),
-                                       profit=-sum(p.get('profit_amount', 0) for p in payments), is_return=True,
-                                       profit_allocation='invoice' if payments and all(
-                                           p.get('profit_allocation') == 'invoice' or p.get('is_down_payment') for p in payments) else None))
+                    oil_refund = (refund_amount * oil_ratio).quantize(Decimal('0.01')) if oil_ratio > 0 else Decimal(0)
+                    non_oil_refund = refund_amount - oil_refund
+                    alloc = 'invoice' if payments and all(
+                        p.get('profit_allocation') == 'invoice' or p.get('is_down_payment') for p in payments
+                    ) else None
+                    if non_oil_refund > 0 or oil_ratio == 0:
+                        events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(non_oil_refund),
+                                           profit=-float(recognized_non_oil_profit_total), is_return=True,
+                                           profit_allocation=alloc))
+                    if oil_refund > 0:
+                        events.append(dict(**meta, date=debt['return_date'], kind=kind, category='OIL', owner=oil_owner,
+                                           amount=-float(oil_refund), profit=-float(recognized_oil_profit_total),
+                                           is_return=True, profit_allocation=alloc))
                 elif kind == 'supplier_payment':
                     events.append(dict(**meta, date=debt['return_date'], kind=kind, amount=-float(refund_amount), is_return=True))
     async for entry in db.stock_in.find({'import_source': {'$exists': False}, 'payment_method': 'cash'}, {'_id': 0}):
@@ -189,7 +266,7 @@ async def reports(month: str = Query(pattern=r'^\d{4}-(0[1-9]|1[0-2])$'), origin
     inputs.update(pendapatan_toko=base['modal'], pendapatan_laba=base['laba'], spooring=base['spooring'], distributor=base['supplier'])
     for e in sept_events:
         if e['date'][:7] != month: continue
-        if e['kind'] == 'cash_sale' and e.get('category', '').upper() == 'OIL': inputs['oli'] += e['amount']
+        if e['kind'] in ('cash_sale', 'credit_payment') and (e.get('category') or '').upper() == 'OIL': inputs['oli'] += e['amount']
         if e['kind'] != 'expense': continue
         cat = e.get('category', '').lower()
         key = 'gaji' if 'gaji' in cat else 'pajak' if cat == 'pajak' else 'cicilan_mesin' if cat == 'cicilan mesin' else 'operasional' if cat == 'operasional' else 'pengeluaran'

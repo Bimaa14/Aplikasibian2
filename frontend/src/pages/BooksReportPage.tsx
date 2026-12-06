@@ -114,7 +114,7 @@ function DailyView() {
         <div className="bk-panel ledger-statement min-w-0 p-3">
           <h2 className="section-heading px-3 py-3 font-heading text-lg font-semibold">Perhitungan kas harian</h2>
           <Row label="Penjualan tunai tanpa oli" value={formatIDR(q.data.cash_sales)} tone="plus" strong sub="SELLING CASH termasuk transfer / EDC / QRIS" />
-          <Row label="Pembayaran piutang masuk" value={`+ ${formatIDR(q.data.receivable_payments)}`} tone="plus" />
+          <Row label="Pembayaran piutang masuk" value={`+ ${formatIDR(q.data.receivable_payments)}`} tone="plus" sub="Piutang barang dan jasa tanpa oli" />
           <Row label="Dikurangi: transfer / EDC / QRIS" value={`− ${formatIDR(q.data.transfer_payments)}`} tone="minus" sub="Riwayat TRANSFER dan penerimaan non-tunai baru" />
           <Row label="Dikurangi: komisi montir" value={`− ${formatIDR(q.data.montir_fee)}`} tone="minus" />
           <Row label="Dikurangi: pengeluaran dari kasir" value={`− ${formatIDR(q.data.expenses)}`} tone="minus" sub="Sumber pembayaran Cashier" />
@@ -136,7 +136,7 @@ function DailyView() {
           </div>
           <div className="bk-panel p-3" data-testid="daily-oil-report">
             <p className="mb-2 px-1 text-sm font-semibold">Laporan Oli</p>
-            <Row label="Pendapatan oli" value={formatIDR(q.data.oil_revenue)} strong sub="SELLING CASH, termasuk transfer / EDC / QRIS" />
+            <Row label="Pendapatan oli" value={formatIDR(q.data.oil_revenue)} strong sub="Penjualan tunai dan pembayaran piutang oli" />
             <Row label="Benefit oli" value={formatIDR(q.data.oil_benefit)} tone="total" strong sub="Laba oli yang tercatat pada transaksi" />
           </div>
         </div>
@@ -199,6 +199,7 @@ function MonthlyView() {
             <Row label="Modal" value={formatIDR(q.data.store.modal)} />
             <Row label="Laba (tanpa oli / spooring)" value={formatIDR(q.data.store.laba)} />
             <Row label="Spooring" value={formatIDR(q.data.store.spooring)} />
+            <Row label="Pendapatan oli (terpisah)" value={formatIDR(q.data.oli)} sub="Penjualan tunai dan pembayaran piutang oli" />
             <Row label="2. Pembayaran ke distributor" value={formatIDR(q.data.distributor_payment)} />
             <Row label="3. Semua pengeluaran tercatat" value={formatIDR(q.data.expenses_total)} sub={`Gaji ${formatIDR(q.data.gaji)} · pajak tercatat ${formatIDR(q.data.pajak_recorded)}`} />
             <Row label="Saldo modal setelah distributor" value={formatIDR(q.data.store.total_modal)} strong />

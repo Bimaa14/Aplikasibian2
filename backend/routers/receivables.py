@@ -46,6 +46,7 @@ async def create_receivable(body: ReceivableCreate, user: dict = Depends(require
         issued_date=issued,
         due_date=due,
         note=body.note,
+        category=body.category,
     )
     doc = {**receivable.model_dump(), 'created_by': user['id']}
     await db.accounts_receivable.insert_one(doc)
@@ -65,6 +66,8 @@ async def update_receivable(receivable_id: str, body: ReceivableUpdate, user: di
     }
     if body.issued_date:
         updates['issued_date'] = date.fromisoformat(body.issued_date).isoformat()
+    if body.category is not None or 'category' in body.model_fields_set:
+        updates['category'] = body.category
     return await update_debt(db.accounts_receivable, receivable_id, updates, user)
 
 

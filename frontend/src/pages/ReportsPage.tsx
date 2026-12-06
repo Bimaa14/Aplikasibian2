@@ -142,7 +142,7 @@ export default function ReportsPage() {
                 <Row label="Pembayaran distributor" value={formatIDR(r.supplier_payments)} />
                 <Row label="Saldo modal setelah distributor" value={formatIDR(r.capital_balance)} />
                 <Row label="Spooring bersih" value={formatIDR(r.spooring_net)} />
-                <Row label="Penjualan oli tunai (terpisah)" value={formatIDR(r.oil_revenue)} />
+                <Row label="Pendapatan oli (terpisah)" value={formatIDR(r.oil_revenue)} />
                 <Row label="Total Pengeluaran Operasional" value={`-${formatIDR(r.expenses_total)}`} tone="negative" />
                 <Row
                   label="Laba bersih REPORT"

@@ -22,8 +22,11 @@ def daily_report(events, day, modal_bian=0, laba_bian=0):
                    and str(e.get('payment_source', 'Cashier')).strip().lower() == 'cashier'), Decimal(0))
     cash_profit = sum((n(e.get('profit')) for e in cash if category(e) not in ('OIL', 'SERVICE')), Decimal(0))
     service_profit = sum((n(e.get('profit')) for e in cash if category(e) == 'SERVICE'), Decimal(0))
-    receipt_profit = sum((n(e.get('profit')) for e in todays if e['kind'] == 'credit_payment'), Decimal(0))
-    net_cash = cash_non_oil + amount('credit_payment') - amount('transfer') - expenses - cash_fee - credit_fee
+    non_oil_receipts = [e for e in todays if e['kind'] == 'credit_payment' and category(e) != 'OIL']
+    oil_receipts = [e for e in todays if e['kind'] == 'credit_payment' and category(e) == 'OIL']
+    receivable_payments = sum((n(e.get('amount')) for e in non_oil_receipts), Decimal(0))
+    receipt_profit = sum((n(e.get('profit')) for e in non_oil_receipts), Decimal(0))
+    net_cash = cash_non_oil + receivable_payments - amount('transfer') - expenses - cash_fee - credit_fee
     final_cash = net_cash - n(modal_bian) - n(laba_bian)
     profit = cash_profit + receipt_profit - expenses - n(laba_bian) - credit_fee
     spooring = service_profit + credit_fee
@@ -31,15 +34,17 @@ def daily_report(events, day, modal_bian=0, laba_bian=0):
         (n(e['non_cash_amount']) if 'non_cash_amount' in e else (n(e.get('amount')) if e.get('method', 'cash') != 'cash' else Decimal(0)))
         for e in cash if category(e) != 'OIL'
     )
+    oil_sales_rev = sum((n(e.get('amount')) for e in cash if category(e) == 'OIL'), Decimal(0))
+    oil_sales_ben = sum((n(e.get('profit')) for e in cash if category(e) == 'OIL'), Decimal(0))
     values = dict(
         cash_sales=cash_non_oil,
         non_cash_sales=non_cash_sales,
-        receivable_payments=amount('credit_payment'), transfer_payments=amount('transfer'),
+        receivable_payments=receivable_payments, transfer_payments=amount('transfer'),
         montir_fee=cash_fee + credit_fee, expenses=expenses, net_cash=net_cash,
         modal_bian=n(modal_bian), laba_bian=n(laba_bian), final_cash=final_cash,
         modal=final_cash - profit - spooring, laba=profit, spooring=spooring,
-        oil_revenue=sum((n(e.get('amount')) for e in cash if category(e) == 'OIL'), Decimal(0)),
-        oil_benefit=sum((n(e.get('profit')) for e in cash if category(e) == 'OIL'), Decimal(0)),
+        oil_revenue=oil_sales_rev + sum((n(e.get('amount')) for e in oil_receipts), Decimal(0)),
+        oil_benefit=oil_sales_ben + sum((n(e.get('profit')) for e in oil_receipts), Decimal(0)),
     )
     return {key: float(value) for key, value in values.items()}
 
@@ -52,7 +57,7 @@ def dashboard_report(events, year):
     total = sum((n(e.get('amount')) for e in sales if category(e) != 'OIL'), Decimal(0))
     profit = sum((n(e.get('profit')) for e in yearly
                   if (e['kind'] == 'cash_sale' and category(e) not in ('OIL', 'SERVICE'))
-                  or e['kind'] == 'credit_payment'), Decimal(0))
+                  or (e['kind'] == 'credit_payment' and category(e) != 'OIL')), Decimal(0))
     expenses = sum((n(e.get('amount')) for e in yearly if e['kind'] == 'expense'), Decimal(0))
     return dict(total_revenue=float(total), gross_profit=float(profit), expenses_total=float(expenses),
                 net_profit=float(profit - expenses),

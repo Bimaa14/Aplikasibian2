@@ -193,6 +193,7 @@ export interface AccountsReceivable {
   issued_date: string; days_overdue: number; days_remaining: number; due_label: string; aging_bucket: string | null;
   legacy_payment_history_missing: boolean;
   note?: string;
+  category?: 'TIRE' | 'OIL' | null;
   id: string;
   transaction_id: string;
   invoice_number: string;

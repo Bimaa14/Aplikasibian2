@@ -60,7 +60,7 @@ async def _build_report(month: str) -> MonthlyReport:
             continue
         by_cat[e.get("category", "Lainnya")] = by_cat.get(e.get("category", "Lainnya"), 0) + e.get("amount", 0)
     new_receivables = sum(e['amount'] for e in period if e['kind'] == 'credit_sale')
-    receivables_paid = sum(e['amount'] for e in period if e['kind'] == 'credit_payment')
+    receivables_paid = sum(e['amount'] for e in period if e['kind'] == 'credit_payment' and (e.get('category') or '').upper() != 'OIL')
     purchases = await live_purchases()
     stock_in_total = sum(p.get('amount', 0) for p in purchases if p.get('date', '')[:7] == month)
 
@@ -97,7 +97,7 @@ async def _build_report(month: str) -> MonthlyReport:
         supplier_payments=result['supplier'],
         capital_balance=result['total_modal'],
         spooring_net=result['nett_spooring'],
-        oil_revenue=sum(e['amount'] for e in period if e['kind'] == 'cash_sale' and (e.get('category') or '').upper() == 'OIL'),
+        oil_revenue=sum(e['amount'] for e in period if e['kind'] in ('cash_sale', 'credit_payment') and (e.get('category') or '').upper() == 'OIL'),
         transaction_count=len(sold),
         returned_count=len(returned),
         returned_amount=sum(t.get("total_amount", 0) for t in returned),
@@ -131,7 +131,7 @@ async def monthly_report_csv(month: Optional[str] = None):
     w.writerow(["Pembayaran distributor", round(r.supplier_payments)])
     w.writerow(["Saldo modal setelah distributor", round(r.capital_balance)])
     w.writerow(["Spooring bersih", round(r.spooring_net)])
-    w.writerow(["Penjualan oli tunai (terpisah)", round(r.oil_revenue)])
+    w.writerow(["Pendapatan oli (terpisah)", round(r.oil_revenue)])
     w.writerow([])
     w.writerow(["Pengeluaran per Kategori", ""])
     for e in r.expenses_by_category:
@@ -200,7 +200,7 @@ async def monthly_report_pdf(month: Optional[str] = None):
         return t
 
     story = [
-        Paragraph("Laporan REPORT — Perkasa Jaya", h1),
+        Paragraph("Laporan REPORT · Perkasa Jaya", h1),
         Paragraph(f"Periode: {r.month_label} &nbsp;•&nbsp; Ban &amp; Servis Otomotif", sub),
         Spacer(1, 6),
         Paragraph("Pendapatan &amp; Laba", h2),
@@ -216,7 +216,7 @@ async def monthly_report_pdf(month: Optional[str] = None):
                 ["Pembayaran distributor", _rupiah(r.supplier_payments)],
                 ["Saldo modal setelah distributor", _rupiah(r.capital_balance)],
                 ["Spooring bersih", _rupiah(r.spooring_net)],
-                ["Penjualan oli tunai (terpisah)", _rupiah(r.oil_revenue)],
+                ["Pendapatan oli (terpisah)", _rupiah(r.oil_revenue)],
             ],
             highlight_rows=(3, 5),
         ),
@@ -258,7 +258,7 @@ async def monthly_report_pdf(month: Optional[str] = None):
         ]))
         story += [Paragraph("Produk Terlaris", h2), t]
 
-    story += [Spacer(1, 8), Paragraph("Dicetak otomatis oleh BengKasir — POS &amp; Mini ERP Bengkel", sub)]
+    story += [Spacer(1, 8), Paragraph("Dicetak otomatis oleh BengKasir · POS &amp; Mini ERP Bengkel", sub)]
     doc.build(story)
     buf.seek(0)
     filename = f"laporan-bengkel-{r.month}.pdf"

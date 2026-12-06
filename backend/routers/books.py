@@ -63,10 +63,11 @@ def _valid_month(m: str) -> bool:
     return len(m) == 7 and _valid_date(m + '-01')
 
 
-async def _daily_inputs(day: str, has_imported: bool = True) -> dict:
+async def _daily_inputs(day: str) -> dict:
     saved = await db.books_daily_parameters.find_one({'_id': day}, {'_id': 0})
     if saved:
         return {**saved, 'parameters_saved': True}
+    has_imported = bool(await db.excel_events.find_one({'import_source': 'store_current'}, {'_id': 1}))
     source = ((await asyncio.to_thread(dataset, 'store_current')).get('daily_inputs') or {}) if has_imported else {}
     defaults = source if source.get('date') == day else {}
     return dict(date=day, modal_bian=defaults.get('modal_bian', 0),
@@ -75,8 +76,7 @@ async def _daily_inputs(day: str, has_imported: bool = True) -> dict:
 
 async def _daily_data(day: str) -> dict:
     events = await live_events()
-    has_imported = any(e.get('import_source') == 'store_current' for e in events)
-    inputs = await _daily_inputs(day, has_imported=has_imported)
+    inputs = await _daily_inputs(day)
     transfers = {}
     for event in events:
         if event.get('date') != day or event.get('kind') != 'transfer':
@@ -90,7 +90,8 @@ async def _daily_data(day: str) -> dict:
         "date": day,
         **daily_report(events, day, inputs['modal_bian'], inputs['laba_bian']),
         "receivable_profit": float(sum((n(e.get('profit')) for e in events
-                                        if e.get('date') == day and e.get('kind') == 'credit_payment'), n(0))),
+                                        if e.get('date') == day and e.get('kind') == 'credit_payment'
+                                        and (e.get('category') or '').upper() != 'OIL'), n(0))),
         "transfer_breakdown": {method: float(value) for method, value in transfers.items()},
         "parameters_saved": inputs['parameters_saved'],
         "months_available": _months_from(events),
@@ -155,7 +156,7 @@ async def _monthly_data(m: str) -> dict:
     me = [e for e in events if e.get("date", "")[:7] == m]
     breakdown = store_report(events, m)
     omzet = breakdown['pendapatan']
-    oli = sum(e['amount'] for e in me if e['kind'] == 'cash_sale' and (e.get('category') or '').upper() == 'OIL')
+    oli = sum(e['amount'] for e in me if e['kind'] in ('cash_sale', 'credit_payment') and (e.get('category') or '').upper() == 'OIL')
     omzet_bruto = omzet + oli
     distributor = sum(e["amount"] for e in me if e["kind"] == "supplier_payment")
     expenses_total = sum(e["amount"] for e in me if e["kind"] == "expense")
@@ -306,10 +307,10 @@ async def monthly_csv(month: Optional[str] = Query(default=None)):
         ["4. Sisa aset", _rp(r["sisa_aset"])],
         [],
         ["Sumber Uang", "Jumlah (Rp)"],
-        ["Uang Modal — Pembayaran distributor", _rp(r["distributor_payment"])],
-        ["Uang Laba — Pengeluaran", _rp(r["expenses"])],
-        ["Uang Laba — Pajak yang sudah dicatat", _rp(r['pajak_recorded'])],
-        ["Uang Laba — Gaji karyawan", _rp(r["gaji"])],
+        ["Uang Modal: Pembayaran distributor", _rp(r["distributor_payment"])],
+        ["Uang Laba: Pengeluaran", _rp(r["expenses"])],
+        ["Uang Laba: Pajak yang sudah dicatat", _rp(r['pajak_recorded'])],
+        ["Uang Laba: Gaji karyawan", _rp(r["gaji"])],
         [],
         ["Ringkasan Per Pemilik (bagi hasil)", "Pendapatan REPORT", "Laba REPORT"],
     ]

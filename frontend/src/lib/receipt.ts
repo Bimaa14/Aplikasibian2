@@ -37,28 +37,28 @@ export function buildReceiptHtml(opts: { kind: string; party: string; debt: Debt
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kwitansi ${esc(debt.invoice_number)}</title>
   <style>
     @page { size: auto; margin: 4mm 8mm; }
-    * { box-sizing: border-box; }
-    html, body { font-family: 'Segoe UI', Arial, sans-serif; color: #111; background: #fff; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { padding: 10px; }
-    .k { max-width: 640px; margin: 0 auto; border: 1.5px solid #111; border-radius: 6px; padding: 10px 14px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; break-after: avoid; }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #111; padding-bottom: 6px; margin-bottom: 6px; }
-    .brand { font-size: 16px; font-weight: 800; letter-spacing: .3px; }
-    .brand small { display: block; font-weight: 500; font-size: 10px; color: #444; letter-spacing: .6px; }
-    .tag { font-size: 10px; border: 1px solid #111; border-radius: 14px; padding: 2px 10px; font-weight: 700; text-transform: uppercase; }
-    h1 { font-size: 13px; letter-spacing: 1.5px; text-align: center; margin: 2px 0 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    td { padding: 2.5px 4px; vertical-align: top; }
-    td.l { color: #444; width: 145px; }
-    .amt { margin: 8px 0; padding: 7px 10px; background: #f3f4f6; border-radius: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
-    .amt .big { font-size: 18px; font-weight: 800; }
-    .words { font-style: italic; text-transform: capitalize; font-size: 11px; color: #333; }
-    .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; font-size: 11px; }
-    .sign { text-align: center; width: 180px; }
-    .sign .line { margin-top: 24px; border-top: 1px solid #111; padding-top: 3px; }
-    .note { font-size: 10px; color: #555; text-align: left; max-width: 340px; }
+    * { box-sizing: border-box; color: #000; text-shadow: none; -webkit-text-stroke-width: 0; }
+    html, body { font: 400 11pt/1.22 "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-synthesis: none; text-rendering: geometricPrecision; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { padding: 8px; }
+    .k { max-width: 680px; margin: 0 auto; border: 1.3pt solid #000; padding: 9px 14px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; break-after: avoid; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.2pt solid #000; padding-bottom: 5px; margin-bottom: 6px; }
+    .brand { font-size: 13pt; font-weight: 700; }
+    .brand small { display: block; font-weight: 700; font-size: 9.5pt; letter-spacing: .3px; }
+    .tag { font-size: 9.5pt; border: 1pt solid #000; padding: 2px 9px; font-weight: 700; text-transform: uppercase; }
+    h1 { font-size: 12.5pt; font-weight: 700; letter-spacing: 1px; text-align: center; margin: 2px 0 7px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+    td { padding: 2px 4px; vertical-align: top; }
+    td.l { font-weight: 700; width: 155px; }
+    .amt { margin: 7px 0; padding: 6px 8px; background: #fff; border-top: 1.1pt dashed #000; border-bottom: 1.1pt dashed #000; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .amt .big { font-size: 14.5pt; font-weight: 700; }
+    .words { font-style: italic; text-transform: capitalize; font-size: 10.5pt; font-weight: 700; }
+    .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; font-size: 10.5pt; }
+    .sign { text-align: center; width: 185px; font-weight: 700; }
+    .sign .line { margin-top: 22px; border-top: 1pt solid #000; padding-top: 3px; }
+    .note { font-size: 9.5pt; text-align: left; max-width: 360px; }
     @media print {
-      html, body { height: auto; min-height: 0; max-height: 128mm; overflow: hidden; padding: 0; }
-      .k { border-color: #000; }
+      html, body { width: 100%; height: auto; min-height: 0; max-height: 128mm; overflow: hidden; padding: 0; }
+      .k { max-width: none; border-color: #000; }
     }
   </style></head><body>
   <div class="k">

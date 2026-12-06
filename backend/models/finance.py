@@ -72,6 +72,7 @@ class AccountsReceivable(DebtBase):
     invoice_number: str = ''
     customer_id: str = ''
     customer_name: str = ''
+    category: Optional[Literal['TIRE', 'OIL']] = None
 
 
 class ReceivableCreate(BaseModel):
@@ -82,6 +83,7 @@ class ReceivableCreate(BaseModel):
     issued_date: Optional[str] = None
     due_date: str
     note: str = Field(default='', max_length=500)
+    category: Optional[Literal['TIRE', 'OIL']] = None
 
     @model_validator(mode='after')
     def validate_fields(self):

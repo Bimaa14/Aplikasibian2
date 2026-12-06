@@ -75,7 +75,7 @@ def store_report(events, month):
             if category not in ('OIL', 'SERVICE'): values['cash_profit'] += n(e.get('profit'))
             if category == 'SERVICE': values['spooring'] += n(e.get('profit'))
         elif kind == 'credit_sale': values['credit_fees'] += n(e.get('fee'))
-        elif kind == 'credit_payment':
+        elif kind == 'credit_payment' and category != 'OIL':
             values['receipt_total'] += amount
             values['receipt_profit'] += n(e.get('profit'))
         elif kind == 'supplier_payment': values['supplier'] += amount

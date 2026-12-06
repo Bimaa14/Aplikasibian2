@@ -82,7 +82,7 @@ async def dashboard(year: int | None = Query(default=None, ge=1900, le=9999)):
         category = (event.get('category') or '').upper()
         if event['kind'] in ('cash_sale', 'credit_sale') and category != 'OIL':
             rev_by_key[key] = rev_by_key.get(key, 0) + event.get('amount', 0)
-        if (event['kind'] == 'cash_sale' and category not in ('OIL', 'SERVICE')) or event['kind'] == 'credit_payment':
+        if (event['kind'] == 'cash_sale' and category not in ('OIL', 'SERVICE')) or (event['kind'] == 'credit_payment' and category != 'OIL'):
             profit_by_key[key] = profit_by_key.get(key, 0) + event.get('profit', 0)
     revenue_by_day: List[DayRevenue] = []
     for i in range(6, -1, -1):

@@ -35,6 +35,9 @@ export function DebtFormDialog({ kind, mode, debt, today, onClose, onSaved }: De
   const [issuedDate, setIssuedDate] = useState(debt?.issued_date || today);
   const [dueDate, setDueDate] = useState(debt?.due_date || today);
   const [note, setNote] = useState(debt?.note || '');
+  const [category, setCategory] = useState<'TIRE' | 'OIL'>(
+    initialReceivable?.category === 'OIL' ? 'OIL' : 'TIRE',
+  );
   const [error, setError] = useState('');
 
   const customers = useQuery({
@@ -74,6 +77,7 @@ export function DebtFormDialog({ kind, mode, debt, today, onClose, onSaved }: De
           issued_date: issuedDate || undefined,
           due_date: dueDate,
           note: note.trim(),
+          ...(!initialReceivable?.transaction_id ? { category } : {}),
         };
         if (!payload.customer_id && !payload.customer_name) {
           throw new Error('Pilih pelanggan terdaftar atau isi nama pelanggan.');
@@ -252,6 +256,23 @@ export function DebtFormDialog({ kind, mode, debt, today, onClose, onSaved }: De
                       {s.name}
                     </option>
                   ))}
+                </select>
+              </label>
+            )}
+
+            {isReceivable && !initialReceivable?.transaction_id && (
+              <label className="block text-sm">
+                Jenis piutang
+                <select
+                  className="bk-control mt-1"
+                  data-testid="receivable-form-category-select"
+                  aria-label="Jenis piutang"
+                  disabled={save.isPending}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value === 'OIL' ? 'OIL' : 'TIRE')}
+                >
+                  <option value="TIRE">Barang / Jasa (masuk laporan piutang)</option>
+                  <option value="OIL">Oli (masuk pendapatan oli)</option>
                 </select>
               </label>
             )}

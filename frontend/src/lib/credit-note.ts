@@ -11,9 +11,9 @@ export function buildCreditNote(transaction: Transaction, settings: NoteSettings
   const width = '241.3mm';
   const height = settings.paper === 'full' ? '279.4mm' : '139.7mm';
   const rows = transaction.details.map(line => `<tr><td class="center">${esc(line.qty)}</td><td>${esc(line.product_size || line.product_name)}${line.product_size ? `<small>${esc(line.product_name)}</small>` : ''}</td><td>${esc(line.product_brand || '-')}</td><td class="number">${money(line.price)}</td><td class="number">${money(line.subtotal)}</td></tr>`).join('');
-  const blanks = Math.max(0, (settings.paper === 'full' ? 22 : 4) - transaction.details.length);
-  const discount = transaction.discount_total ?? 0;
   const downPayment = transaction.down_payment_amount ?? 0;
+  const blanks = Math.max(0, (settings.paper === 'full' ? 22 : (downPayment > 0 ? 2 : 3)) - transaction.details.length);
+  const discount = transaction.discount_total ?? 0;
   const remaining = Math.max(0, Math.round((transaction.total_amount - downPayment) * 100) / 100);
   const dpDetail = transaction.down_payment_method
     ? formatPaymentMethodDetail({
@@ -27,37 +27,40 @@ export function buildCreditNote(transaction: Transaction, settings: NoteSettings
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Nota Tempo ${esc(transaction.invoice_number)}</title><style>
     @page { size: ${width} ${height}; margin: 0; }
     * { box-sizing: border-box; } html { color-scheme: light; background: white; }
-    body { width:${width}; min-height:${height}; margin:0; padding:6mm 12mm; color:#000; background:white; font:400 10pt/1.2 Arial,Helvetica,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    .heading { border:0; padding:0 0 2mm; break-inside:avoid; }
-    h1 { margin:0 0 1.5mm; text-align:center; font-size:12pt; font-weight:bold; }
-    .header-grid { display:grid; grid-template-columns:1fr 1fr; gap:8mm; align-items:end; }
-    .meta { text-align:left; }
-    .meta p, .store p { margin:0 0 .7mm; overflow-wrap:anywhere; }
-    .meta .secondary { font-size:10pt; }
-    .store { text-align:center; }
-    .store-name { font-size:11pt; font-weight:700; }
-    table { width:100%; border-collapse:collapse; table-layout:fixed; } th { font-weight:700; font-size:10pt; border-top:4px double; border-bottom:4px double; }
-    th,td { border-left:1.4px solid; border-right:1.4px solid; padding:1.2mm; overflow-wrap:anywhere; } td { border-bottom:1.4px solid; vertical-align:top; }
-    th:first-child,td:first-child { border-left:0; } th:last-child,td:last-child { border-right:0; }
-    tr { break-inside:avoid; } thead { display:table-header-group; } small { display:block; font-size:10pt; margin-top:.8mm; }
-    .center { text-align:center; } .number { text-align:right; font-variant-numeric:tabular-nums; } .blank td { height:6mm; }
-    .bottom { break-inside:avoid; padding-top:2mm; } .summary { display:flex; justify-content:space-between; gap:8mm; align-items:start; }
-    .totals { min-width:75mm; } .totals div { display:flex; justify-content:space-between; gap:4mm; margin-bottom:1mm; } .totals dt,.totals dd { margin:0; }
-    .signatures { display:grid; grid-template-columns:1fr 1fr; gap:30mm; text-align:center; margin-top:3mm; align-items:start; }
-    .signature { padding-top:10mm; }
-    .with-down-payment { padding-block:4mm; }
-    .with-down-payment th,.with-down-payment td { padding:1mm; }
+    body { width:${width}; min-height:${height}; margin:0; padding:4.5mm 9mm; color:#000; background:white; font:400 11pt/1.18 "Times New Roman",Times,serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .heading { border:0; padding:0 0 1.8mm; break-inside:avoid; }
+    h1 { margin:0 0 1.2mm; text-align:center; font-size:13.5pt; font-weight:700; }
+    .header-grid { display:grid; grid-template-columns:1fr 1fr; gap:6mm; align-items:end; }
+    .meta { text-align:left; font-size:10.5pt; font-weight:700; }
+    .meta p, .store p { margin:0 0 .55mm; overflow-wrap:anywhere; }
+    .meta .secondary { font-size:10pt; font-weight:700; }
+    .store { text-align:center; font-size:10.5pt; font-weight:700; }
+    .store-name { font-size:12pt; font-weight:700; }
+    table { width:100%; border-collapse:collapse; table-layout:fixed; }
+    thead th { font-weight:700; font-size:10.5pt; border:1.2pt solid #000; padding:1.2mm 1mm; text-align:center; }
+    tbody td { border-left:1pt dashed #000; border-right:0; border-bottom:0; padding:.9mm 1.2mm; font-size:11pt; font-weight:400; vertical-align:top; overflow-wrap:anywhere; }
+    tbody td:first-child { border-left:1.2pt solid #000; }
+    tbody td:last-child { border-right:1.2pt solid #000; }
+    tbody tr:last-child td { border-bottom:1.2pt solid #000; }
+    tr { break-inside:avoid; } thead { display:table-header-group; } small { display:block; font-size:9.5pt; margin-top:.5mm; }
+    .center { text-align:center; } .number { text-align:right; font-variant-numeric:tabular-nums; font-size:11pt; font-weight:400; } .blank td { height:5mm; padding:0; }
+    .bottom { break-inside:avoid; padding-top:1.6mm; } .summary { display:flex; justify-content:space-between; gap:6mm; align-items:start; }
+    .totals { min-width:80mm; font-size:10.5pt; font-weight:700; margin:0; } .totals div { display:flex; justify-content:space-between; gap:4mm; margin-bottom:.7mm; } .totals dt,.totals dd { margin:0; }
+    .signatures { display:grid; grid-template-columns:1fr 1fr; gap:30mm; text-align:center; margin-top:2.2mm; align-items:start; font-size:10.5pt; font-weight:700; }
+    .signature { padding-top:8mm; }
+    .with-down-payment { padding-block:3.5mm; }
+    .with-down-payment thead th,.with-down-payment tbody td { padding:.8mm 1mm; }
     .with-down-payment .totals { margin:0; }
-    .with-down-payment .signatures { margin-top:2mm; }
-    .with-down-payment .signature { padding-top:6mm; }
-    .notice { font-size:10pt; max-width:110mm; margin:0; } .void { border:2px solid; padding:1mm; text-align:center; margin-bottom:2mm; font-weight:bold; }
+    .with-down-payment .signatures { margin-top:1.5mm; }
+    .with-down-payment .signature { padding-top:5.5mm; }
+    .notice { font-size:10pt; font-weight:700; max-width:112mm; margin:0; } .void { border:1.5pt solid #000; padding:1mm; text-align:center; margin-bottom:1.8mm; font-weight:700; }
     ${NOTE_PRINT_STYLES}
-    @media print { html { height:auto; } body { width:${width}; max-width:100%; height:auto; min-height:0; padding:6mm 12mm; overflow:visible; } }
+    @media print { html { height:auto; } body { width:${width}; max-width:100%; height:auto; min-height:0; padding:4.5mm 9mm; overflow:visible; } }
   </style></head><body${downPayment > 0 ? ' class="with-down-payment"' : ''}>
   <header class="heading">
     <h1>Nota Penjualan Tempo</h1>
     ${transaction.status === 'returned' ? '<p class="void">TRANSAKSI DIRETUR. NOTA DIBATALKAN</p>' : ''}
-    <div class="header-grid"><div class="meta">
+    <div class="header-grid"><div class="meta recipient">
       <p><b>Nomor Transaksi : ${esc(transaction.invoice_number)}</b></p>
       <p>Majalaya, ${esc(transaction.date_key.split('-').reverse().join('/'))}</p>
       <p class="secondary">Kepada Yth. ${esc(transaction.customer_name || '-')}${transaction.vehicle_plate ? ` · Nopol : ${esc(transaction.vehicle_plate)}` : ''}</p>
