@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from 'react';
-import { AlertTriangle, CalendarClock, Package, ReceiptText } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Boxes, CalendarClock, Disc, Package, PackageCheck, PiggyBank, ReceiptText, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/lib/recharts";
@@ -19,6 +20,7 @@ function KpiCard({
   label,
   value,
   sub,
+  icon: Icon,
   tone = "plain",
   onClick,
 }: {
@@ -26,12 +28,28 @@ function KpiCard({
   label: string;
   value: string;
   sub: ReactNode;
+  icon?: LucideIcon;
   tone?: "primary" | "success" | "danger" | "plain";
   onClick?: () => void;
 }) {
+  const iconTone =
+    tone === "primary"
+      ? "bg-primary/12 text-primary"
+      : tone === "success"
+        ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+        : tone === "danger"
+          ? "bg-red-500/12 text-red-700 dark:text-red-400"
+          : "bg-muted text-muted-foreground";
   const content = (
     <>
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+        {Icon ? (
+          <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-lg", iconTone)}>
+            <Icon className="size-4" />
+          </span>
+        ) : null}
+      </div>
         <p
           className={cn(
             "dashboard-metric-value",
@@ -93,7 +111,7 @@ export default function DashboardPage() {
         <div className="space-y-5">
           <div className="dashboard-metrics">
             <KpiCard
-              testid="kpi-revenue"
+              testid="kpi-revenue" icon={Wallet}
               label="Penjualan Tanpa Oli"
               value={formatIDR(stats.total_revenue)}
               tone="primary"
@@ -105,7 +123,7 @@ export default function DashboardPage() {
               }
             />
             <KpiCard
-              testid="kpi-gross-profit"
+              testid="kpi-gross-profit" icon={TrendingUp}
               label="Laba Kotor DASHBOARD"
               value={formatIDR(stats.gross_profit)}
               tone="success"
@@ -117,7 +135,7 @@ export default function DashboardPage() {
               }
             />
             <KpiCard
-              testid="kpi-net-profit"
+              testid="kpi-net-profit" icon={PiggyBank}
               label="Laba Bersih"
               value={formatIDR(stats.net_profit)}
               tone={stats.net_profit >= 0 ? "success" : "danger"}
@@ -129,7 +147,7 @@ export default function DashboardPage() {
               }
             />
             <KpiCard
-              testid="kpi-receivables"
+              testid="kpi-receivables" icon={ArrowDownLeft}
               label="Piutang Belum Lunas"
               value={formatIDR(stats.receivables_outstanding)}
               tone={stats.receivables_overdue > 0 ? "danger" : "plain"}
@@ -143,7 +161,7 @@ export default function DashboardPage() {
               }
             />
             <KpiCard
-              testid="kpi-payables"
+              testid="kpi-payables" icon={ArrowUpRight}
               label="Hutang Distributor"
               value={formatIDR(stats.payables_outstanding)}
               tone={stats.payables_overdue > 0 ? "danger" : "plain"}
@@ -159,11 +177,11 @@ export default function DashboardPage() {
           </div>
 
           <div className="dashboard-inventory">
-            <KpiCard testid="kpi-tire-out" label="Ban Keluar" value={`${stats.tire_qty_out} unit`} sub={`Penjualan TIRE tunai dan tempo tahun ${stats.year}`} />
-            <KpiCard testid="kpi-purchase" label="Pembelian Ban" value={formatIDR(stats.purchase_total)} sub="PURCHASE kategori TIRE pada tanggal barang masuk" />
-            <KpiCard testid="kpi-tire-in" label="Ban Masuk" value={`${stats.tire_qty_in} unit`} sub={`PURCHASE kategori TIRE tahun ${stats.year}`} />
+            <KpiCard testid="kpi-tire-out" icon={Disc} label="Ban Keluar" value={`${stats.tire_qty_out} unit`} sub={`Penjualan TIRE tunai dan tempo tahun ${stats.year}`} />
+            <KpiCard testid="kpi-purchase" icon={ShoppingBag} label="Pembelian Ban" value={formatIDR(stats.purchase_total)} sub="PURCHASE kategori TIRE pada tanggal barang masuk" />
+            <KpiCard testid="kpi-tire-in" icon={PackageCheck} label="Ban Masuk" value={`${stats.tire_qty_in} unit`} sub={`PURCHASE kategori TIRE tahun ${stats.year}`} />
             <KpiCard
-              testid="kpi-stock-value"
+              testid="kpi-stock-value" icon={Boxes}
               label="Nominal Stok"
               value={formatIDR(stats.stock_value ?? 0)}
               onClick={() => navigate("/produk")}

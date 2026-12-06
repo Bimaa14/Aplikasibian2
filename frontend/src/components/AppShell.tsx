@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Archive,
   Calculator,
@@ -61,15 +61,19 @@ const NAV_GROUPS = [
   },
 ];
 
-const RAIL_CONTROL = "min-h-11 border-[#8295ad] bg-transparent text-[#e2e8f0] hover:bg-[#26374d] hover:text-white focus-visible:ring-[#f1bc3c]";
+const RAIL_CONTROL = "min-h-11 border-border bg-card text-foreground hover:bg-muted focus-visible:ring-ring";
+
+const ROUTE_TITLES = Object.fromEntries(
+  NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.to, { group: group.label, label: item.label }]))
+);
 
 function NavLinks({ user, onNavigate }: { user: User; onNavigate?: () => void }) {
   return (
     <nav aria-label="Navigasi utama" className="space-y-5 px-3 pb-5">
       {NAV_GROUPS.filter((group) => !group.adminOnly || user.role === "admin").map((group) => (
         <div key={group.label}>
-          <p className="mb-2 px-3 text-xs font-medium text-[#bac6d6]">{group.label}</p>
-          <div className="space-y-1">
+          <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{group.label}</p>
+          <div className="space-y-0.5">
             {group.items.map(({ to, label, icon: Icon, testid }) => (
               <NavLink
                 key={to}
@@ -79,14 +83,14 @@ function NavLinks({ user, onNavigate }: { user: User; onNavigate?: () => void })
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-[0.875rem] font-medium leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f1bc3c]",
+                    "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-[0.875rem] font-medium leading-5 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isActive
-                      ? "bg-[#f1bc3c] text-[#142234]"
-                      : "text-[#d1dbe7] hover:bg-[#26374d] hover:text-white active:bg-[#314357]"
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold shadow-2xs ring-1 ring-primary/20"
+                      : "text-sidebar-foreground hover:bg-muted hover:text-foreground"
                   )
                 }
               >
-                <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.8} />
+                <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.85} />
                 <span className="min-w-0 break-words">{label}</span>
               </NavLink>
             ))}
@@ -99,31 +103,39 @@ function NavLinks({ user, onNavigate }: { user: User; onNavigate?: () => void })
 
 function Brand() {
   return (
-    <div className="px-6 pb-6 pt-5">
-      <img
-        src={`${import.meta.env.BASE_URL}LOGOWEB-removebg-preview.png`}
-        alt="Perkasa Jaya, Dunlop Shop"
-        className="h-[104px] w-[176px] max-w-full object-contain"
-        width="176"
-        height="104"
-      />
-      <p className="mt-1 text-xs leading-5 text-[#bac6d6]">Kasir &amp; pembukuan bengkel</p>
+    <div className="mx-3 mb-4 mt-4 flex items-center gap-3 rounded-xl border border-sidebar-border bg-muted/50 px-3 py-2.5">
+      <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-900 p-1">
+        <img
+          src={`${import.meta.env.BASE_URL}LOGOWEB-removebg-preview.png`}
+          alt="Perkasa Jaya, Dunlop Shop"
+          className="size-full object-contain"
+          width="36"
+          height="36"
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <p className="truncate font-heading text-sm font-bold tracking-tight text-foreground">Perkasa Jaya</p>
+          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">ERP</span>
+        </div>
+        <p className="truncate text-[11px] font-medium text-muted-foreground">BengKasir Workspace</p>
+      </div>
     </div>
   );
 }
 
 function UserBox({ user }: { user: User }) {
   return (
-    <div className="border-t border-[#314357] px-4 py-4">
-      <div className="flex items-center gap-3">
-        <div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-md bg-[#314357] text-sm font-semibold text-white">
-          {user.name.charAt(0)}
+    <div className="border-t border-sidebar-border px-3 py-3">
+      <div className="flex items-center gap-2.5 rounded-xl px-1.5 py-1">
+        <div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/12 text-sm font-bold text-primary ring-1 ring-primary/25">
+          {user.name.charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold leading-5 text-white" data-testid="sidebar-user-name">
+          <p className="truncate text-sm font-semibold leading-5 text-foreground" data-testid="sidebar-user-name">
             {user.name}
           </p>
-          <p className="mt-0.5 text-xs text-[#bac6d6]" data-testid="sidebar-user-role">{user.role === "admin" ? "Admin" : "Kasir"}</p>
+          <p className="text-[11px] font-medium text-muted-foreground" data-testid="sidebar-user-role">{user.role === "admin" ? "Admin" : "Kasir"}</p>
         </div>
         <Button
           type="button"
@@ -145,6 +157,7 @@ function UserBox({ user }: { user: User }) {
 export default function AppShell() {
   const me = useMe();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   if (me.isPending) {
@@ -156,12 +169,14 @@ export default function AppShell() {
   }
   if (me.isError || !me.data) return <Navigate to="/login" replace />;
 
+  const routeInfo = ROUTE_TITLES[location.pathname] ?? { group: "Perkasa Jaya", label: "Workspace" };
+
   return (
     <div className="min-h-svh bg-background text-foreground">
       <a
         href="#main-content"
         data-testid="skip-to-content"
-        className="sr-only fixed left-4 top-3 z-[100] rounded-md bg-[#f1bc3c] px-4 py-3 font-semibold text-[#142234] focus:not-sr-only focus:outline-2 focus:outline-offset-2 focus:outline-[#142234]"
+        className="sr-only fixed left-4 top-3 z-[100] rounded-md bg-[#f59e0b] px-4 py-3 font-semibold text-slate-950 focus:not-sr-only focus:outline-2 focus:outline-offset-2 focus:outline-slate-950"
         onClick={(event) => {
           event.preventDefault();
           const main = document.getElementById("main-content");
@@ -172,16 +187,15 @@ export default function AppShell() {
         Lewati ke isi halaman
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-[#314357] bg-[#142234] lg:flex print:hidden">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] flex-col border-r border-sidebar-border bg-sidebar lg:flex print:hidden">
         <Brand />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavLinks user={me.data} />
         </div>
-        <div className="px-4 pb-4 pt-2"><ThemeToggle className={RAIL_CONTROL} /></div>
         <UserBox user={me.data} />
       </aside>
 
-      <header className="sticky top-0 z-40 flex min-h-16 items-center gap-2 border-b border-[#314357] bg-[#142234] px-3 py-2 text-white lg:hidden print:hidden">
+      <header className="sticky top-0 z-40 flex min-h-16 items-center gap-2 border-b border-sidebar-border bg-sidebar/95 px-3 py-2 text-foreground backdrop-blur-md lg:hidden print:hidden">
         <Button
           type="button"
           variant="ghost"
@@ -194,14 +208,14 @@ export default function AppShell() {
           <Menu aria-hidden="true" className="size-[18px]" />
           Menu
         </Button>
-        <p className="min-w-0 flex-1 font-heading text-base font-semibold leading-5">Perkasa Jaya</p>
+        <p className="min-w-0 flex-1 truncate font-heading text-base font-semibold leading-5">Perkasa Jaya</p>
         <ThemeToggle compact className={RAIL_CONTROL} />
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
           <SheetContent
             id="mobile-navigation"
             side="left"
             showCloseButton={false}
-            className="gap-0 border-[#314357] bg-[#142234] p-0 text-white"
+            className="gap-0 border-sidebar-border bg-sidebar p-0 text-foreground"
             style={{ width: "min(300px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)" }}
             data-testid="mobile-nav-drawer"
           >
@@ -216,14 +230,29 @@ export default function AppShell() {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <NavLinks user={me.data} onNavigate={() => setMobileNavOpen(false)} />
             </div>
-            <div className="px-4 pb-4 pt-2"><ThemeToggle className={RAIL_CONTROL} /></div>
             <UserBox user={me.data} />
           </SheetContent>
         </Sheet>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-ring lg:pl-[248px]">
-        <div key={location.pathname} className="min-h-[calc(100svh-64px)] min-w-0 lg:min-h-svh">
+      <main id="main-content" tabIndex={-1} className="min-w-0 outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-ring lg:pl-[256px]">
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between gap-4 border-b border-border bg-card/85 px-6 backdrop-blur-md lg:flex print:hidden">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{routeInfo.group}</span>
+            <span aria-hidden="true" className="text-muted-foreground/60">/</span>
+            <span className="truncate font-semibold text-foreground">{routeInfo.label}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {location.pathname !== "/pos" && (
+              <Button size="sm" className="min-h-9 gap-1.5 text-xs font-semibold shadow-2xs" onClick={() => navigate("/pos")}>
+                <ShoppingCart className="size-3.5" />
+                Buka Kasir POS
+              </Button>
+            )}
+            <ThemeToggle compact />
+          </div>
+        </div>
+        <div key={location.pathname} className="min-h-[calc(100svh-64px)] min-w-0 lg:min-h-[calc(100svh-56px)]">
           <Outlet />
         </div>
       </main>

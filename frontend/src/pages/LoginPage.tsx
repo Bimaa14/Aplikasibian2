@@ -63,12 +63,16 @@ export default function LoginPage() {
           <div className="hidden lg:block"><ThemeToggle compact /></div>
         </div>
 
-        <div className="mx-auto w-full max-w-[448px] px-6 pb-12 pt-10 sm:px-8 sm:pt-14 lg:max-w-[432px] lg:px-0 lg:py-20">
-          <h1 className="font-heading text-[clamp(1.75rem,2.8vw,2.25rem)] font-semibold leading-tight tracking-tight">Masuk ke aplikasi</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">Gunakan akun admin atau kasir Perkasa Jaya.</p>
+        <div className="mx-auto w-full max-w-[448px] px-6 pb-12 pt-10 sm:px-8 sm:pt-14 lg:max-w-[440px] lg:px-0 lg:py-20">
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <span className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+              BengKasir · ERP Bengkel
+            </span>
+            <h1 className="mt-3 font-heading text-[clamp(1.65rem,2.4vw,2rem)] font-bold leading-tight tracking-tight">Masuk ke aplikasi</h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Gunakan akun admin atau kasir Perkasa Jaya.</p>
 
           <form
-            className="mt-8 space-y-5"
+            className="mt-6 space-y-5"
             data-testid="login-form"
             aria-busy={loginMutation.isPending}
             onSubmit={(event) => {
@@ -138,6 +142,7 @@ export default function LoginPage() {
           </form>
 
           <p data-testid="login-account-info" className="mt-7 border-t border-border pt-5 text-xs leading-6 text-muted-foreground">Belum punya akun atau lupa password? Hubungi pemilik bengkel untuk mendapatkan akses.</p>
+          </div>
         </div>
       </main>
     </div>
