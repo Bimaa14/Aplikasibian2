@@ -107,8 +107,8 @@ describe('Mix payment formatting and single-page receipt/notes', () => {
     expect(salesHtml).toContain('Mix (Tunai Rp300.000,00 + Transfer BCA Rp200.000,00)');
     expect(salesHtml).toContain('A.N Warti Wulandari');
     expect(salesHtml).not.toContain('Wati Wulandari');
-    expect(salesHtml).toContain('"Times New Roman", Times, serif');
-    expect(salesHtml).toContain('border-left: 1pt dashed #000');
+    expect(salesHtml).toContain('Cambria, Georgia, "Times New Roman", Times, serif');
+    expect(salesHtml).toContain('border-left: 1.5pt dashed #000');
 
     const creditTx: Transaction = {
       ...baseTx,
@@ -124,9 +124,9 @@ describe('Mix payment formatting and single-page receipt/notes', () => {
     const creditHtml = buildSalesNoteDocument(creditTx, DEFAULT_NOTE_SETTINGS);
     expect(creditHtml).toContain('Mix (Tunai Rp50.000,00 + QRIS Rp150.000,00)');
     expect(creditHtml).toContain('<header class="heading">');
-    expect(creditHtml).toContain('font-size:13.5pt');
-    expect(creditHtml).toContain('.store-name { font-size:12pt; font-weight:700; }');
-    expect(creditHtml).toContain('border-left:1pt dashed #000');
+    expect(creditHtml).toContain('font-size:15.5pt');
+    expect(creditHtml).toContain('.store-name { font-size:13.5pt; font-weight:700; }');
+    expect(creditHtml).toContain('border-left:1.5pt dashed #000');
     expect(creditHtml).not.toContain('font-size:18pt');
     expect(creditHtml).not.toContain('SEDIA BAN BARU');
   });

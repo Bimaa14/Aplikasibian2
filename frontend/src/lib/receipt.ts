@@ -38,24 +38,24 @@ export function buildReceiptHtml(opts: { kind: string; party: string; debt: Debt
   <style>
     @page { size: auto; margin: 4mm 8mm; }
     * { box-sizing: border-box; color: #000; text-shadow: none; -webkit-text-stroke-width: 0; }
-    html, body { font: 400 11pt/1.22 "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-synthesis: none; text-rendering: geometricPrecision; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { font: 700 11.5pt/1.22 Cambria, Georgia, "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 0; font-synthesis: none; text-rendering: geometricPrecision; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { padding: 8px; }
-    .k { max-width: 680px; margin: 0 auto; border: 1.3pt solid #000; padding: 9px 14px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; break-after: avoid; }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.2pt solid #000; padding-bottom: 5px; margin-bottom: 6px; }
-    .brand { font-size: 13pt; font-weight: 700; }
-    .brand small { display: block; font-weight: 700; font-size: 9.5pt; letter-spacing: .3px; }
-    .tag { font-size: 9.5pt; border: 1pt solid #000; padding: 2px 9px; font-weight: 700; text-transform: uppercase; }
-    h1 { font-size: 12.5pt; font-weight: 700; letter-spacing: 1px; text-align: center; margin: 2px 0 7px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+    .k { max-width: 680px; margin: 0 auto; border: 1.8pt solid #000; padding: 9px 14px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; break-after: avoid; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.6pt solid #000; padding-bottom: 5px; margin-bottom: 6px; }
+    .brand { font-size: 14pt; font-weight: 700; }
+    .brand small { display: block; font-weight: 700; font-size: 10pt; letter-spacing: .3px; }
+    .tag { font-size: 10pt; border: 1.5pt solid #000; padding: 2px 9px; font-weight: 700; text-transform: uppercase; }
+    h1 { font-size: 13.5pt; font-weight: 700; letter-spacing: 1px; text-align: center; margin: 2px 0 7px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5pt; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
     td { padding: 2px 4px; vertical-align: top; }
-    td.l { font-weight: 700; width: 155px; }
-    .amt { margin: 7px 0; padding: 6px 8px; background: #fff; border-top: 1.1pt dashed #000; border-bottom: 1.1pt dashed #000; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
-    .amt .big { font-size: 14.5pt; font-weight: 700; }
-    .words { font-style: italic; text-transform: capitalize; font-size: 10.5pt; font-weight: 700; }
-    .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; font-size: 10.5pt; }
-    .sign { text-align: center; width: 185px; font-weight: 700; }
-    .sign .line { margin-top: 22px; border-top: 1pt solid #000; padding-top: 3px; }
-    .note { font-size: 9.5pt; text-align: left; max-width: 360px; }
+    td.l { font-weight: 700; width: 160px; }
+    .amt { margin: 7px 0; padding: 6px 8px; background: #fff; border-top: 1.5pt dashed #000; border-bottom: 1.5pt dashed #000; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .amt .big { font-size: 15.5pt; font-weight: 700; }
+    .words { font-style: italic; text-transform: capitalize; font-size: 11pt; font-weight: 700; }
+    .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; font-size: 11pt; font-weight: 700; }
+    .sign { text-align: center; width: 190px; font-weight: 700; }
+    .sign .line { margin-top: 22px; border-top: 1.5pt solid #000; padding-top: 3px; }
+    .note { font-size: 10pt; font-weight: 700; text-align: left; max-width: 360px; }
     @media print {
       html, body { width: 100%; height: auto; min-height: 0; max-height: 128mm; overflow: hidden; padding: 0; }
       .k { max-width: none; border-color: #000; }

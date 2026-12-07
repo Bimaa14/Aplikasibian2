@@ -32,16 +32,16 @@ export function buildDailyReportDocument(report: DailyPrintReport): string {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Harian ${escapeHtml(report.date)}</title><style>
     @page { size: auto; margin: 8mm; }
     * { box-sizing: border-box; color: #000; text-shadow: none; -webkit-text-stroke-width: 0; }
-    html, body { margin: 0; padding: 0; color: #000; background: #fff; font: 400 10pt/1.2 "Times New Roman", Times, serif; font-synthesis: none; text-rendering: geometricPrecision; }
+    html, body { margin: 0; padding: 0; color: #000; background: #fff; font: 700 10.5pt/1.2 Cambria, Georgia, "Times New Roman", Times, serif; font-synthesis: none; text-rendering: geometricPrecision; }
     .report { width: 100%; margin: 0 auto; break-inside: avoid; }
-    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; padding-bottom: 2mm; border-bottom: 1.5pt solid #000; }
-    h1 { margin: 0 0 1mm; font-size: 14pt; } header p { margin: 0; } .date { text-align: right; white-space: nowrap; font-weight: 700; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; padding-bottom: 2mm; border-bottom: 1.8pt solid #000; }
+    h1 { margin: 0 0 1mm; font-size: 15pt; } header p { margin: 0; } .date { text-align: right; white-space: nowrap; font-weight: 700; }
     .columns { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 4mm; margin-top: 2.5mm; }
-    h2 { margin: 0; padding: 1mm 1.5mm; font-size: 10pt; border: 1pt solid #000; border-bottom: 0; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 2mm; font-variant-numeric: tabular-nums; }
-    th, td { border: .9pt solid #000; padding: .8mm 1.5mm; vertical-align: top; font-weight: 400; }
+    h2 { margin: 0; padding: 1mm 1.5mm; font-size: 10.5pt; border: 1.4pt solid #000; border-bottom: 0; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 2mm; font-variant-numeric: lining-nums tabular-nums; }
+    th, td { border: 1.2pt solid #000; padding: .8mm 1.5mm; vertical-align: top; font-weight: 700; }
     th { text-align: left; overflow-wrap: anywhere; } td { width: 46%; text-align: right; white-space: nowrap; }
-    .total th, .total td { font-weight: 700; border-top: 1.2pt solid #000; }
+    .total th, .total td { font-weight: 700; border-top: 1.6pt solid #000; }
     @media print { .report { break-inside: avoid; } }
   </style></head><body><article class="report" aria-label="Laporan harian ringkas">
     <header><div><h1>Perkasa Jaya</h1><p>Laporan kas harian</p></div><p class="date">${escapeHtml(formatDate(report.date))}</p></header>

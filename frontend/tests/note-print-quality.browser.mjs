@@ -36,7 +36,7 @@ for page in r.pages:
         fonts.add(str(font.get_object().get('/BaseFont','')))
     for item in resources.get('/XObject',{}).values():
         images+=item.get_object().get('/Subtype')=='/Image'
-print(json.dumps({'pages':len(r.pages),'width':float(r.pages[0].mediabox.width),'height':float(r.pages[0].mediabox.height),'text':' '.join(p.extract_text() for p in r.pages),'fonts':sorted(fonts),'images':images}))`,
+print(json.dumps({'pages':len(r.pages),'width':float(r.pages[0].mediabox.width),'height':float(r.pages[0].mediabox.height),'text':' '.join(' '.join(p.extract_text() for p in r.pages).split()),'fonts':sorted(fonts),'images':images}))`,
     path], { encoding: 'utf8' }));
 }
 
@@ -68,8 +68,8 @@ try {
           return { weight: text.fontWeight, size: parseFloat(text.fontSize), stroke: text.webkitTextStrokeWidth,
             transform: body.transform, filter: text.filter, shadow: text.textShadow };
         });
-        assert.equal(typography.weight, '400');
-        assert(typography.size >= 13.3, JSON.stringify(typography));
+        assert.equal(typography.weight, '700');
+        assert(typography.size >= 15, JSON.stringify(typography));
         assert.equal(typography.stroke, '0px');
         assert.equal(typography.transform, 'none');
         assert.equal(typography.filter, 'none');

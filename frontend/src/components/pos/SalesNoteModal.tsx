@@ -89,7 +89,7 @@ export default function SalesNoteModal({ transaction, open, autoPrint = false, o
         // The printer driver selects the physical form; 100% width avoids shrink-to-fit between tractor holes.
         const style = doc.createElement('style');
         style.id = 'note-printer-page';
-        style.textContent = '@page { size: auto; margin: 0; } @media print { html, body { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 2.5mm 3mm !important; } }';
+        style.textContent = '@page { size: auto; margin: 0; } @media print { html, body { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 2mm 2.5mm !important; } }';
         doc.head.appendChild(style);
       }
       await waitForPaint();

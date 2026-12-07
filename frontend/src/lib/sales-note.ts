@@ -56,8 +56,8 @@ export function buildSalesNoteDocument(transaction: Transaction, settings: NoteS
   const width = "241.3mm";
   const height = settings.paper === "full" ? "279.4mm" : "139.7mm";
   const footerRows = ((transaction.discount_total ?? 0) > 0 ? 1 : 0) + (transaction.payment_method !== 'cash' ? 1 : 0);
-  // Reserve space for readable text and payment totals on the half-sheet form.
-  const blankRows = Math.max(0, (settings.paper === "full" ? 36 : 9) - transaction.details.length - footerRows);
+  // Reserve space for readable bold text and payment totals on the half-sheet form.
+  const blankRows = Math.max(0, (settings.paper === "full" ? 34 : 7) - transaction.details.length - footerRows);
   const paymentDetail = formatPaymentMethodDetail({
     method: transaction.payment_method,
     cash_amount: transaction.cash_amount,
@@ -82,44 +82,44 @@ export function buildSalesNoteDocument(transaction: Transaction, settings: NoteS
     @page { size: ${width} ${height}; margin: 0; }
     * { box-sizing: border-box; }
     html { color-scheme: light; background: #fff; }
-    body { margin: 0; padding: 4.5mm 9mm; width: ${width}; min-height: ${height}; color: #000; background: #fff;
-      font: 400 11pt/1.2 "Times New Roman", Times, serif;
+    body { margin: 0; padding: 4mm 8mm; width: ${width}; min-height: ${height}; color: #000; background: #fff;
+      font: 700 11.5pt/1.22 Cambria, Georgia, "Times New Roman", Times, serif;
       -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     thead { display: table-header-group; break-inside: avoid; }
     tr { break-inside: avoid; page-break-inside: avoid; }
-    .heading { border: 0; padding: 0 0 1.8mm; break-inside: avoid; }
-    h1 { margin: 0 0 1.2mm; text-align: center; font-size: 13.5pt; font-weight: 700; }
-    .header-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: end; }
-    .meta { text-align: left; font-size: 10.5pt; font-weight: 700; }
-    .meta p, .store p { margin: 0 0 .6mm; overflow-wrap: anywhere; }
-    .meta .secondary { font-size: 10pt; font-weight: 700; }
-    .store { text-align: center; font-size: 10.5pt; font-weight: 700; }
-    .store-name { font-size: 12pt; font-weight: 700; }
-    .status { margin: 0 0 1.8mm; border: 1.2pt solid #000; padding: 1mm; text-align: center; font-weight: 700; }
-    .columns th { border: 1.2pt solid #000; padding: 1.3mm 1mm; font-size: 10.5pt; font-weight: 700; text-align: center; }
-    tbody td { border-left: 1pt dashed #000; border-right: 0; padding: .9mm 1.2mm; font-size: 11pt; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
-    tbody td:first-child { border-left: 1.2pt solid #000; }
-    tbody td:last-child { border-right: 1.2pt solid #000; }
-    tbody tr:last-child td { border-bottom: 1.2pt solid #000; }
-    .item-row { height: 4.8mm; }
-    .number { text-align: left; font-variant-numeric: tabular-nums; font-size: 11pt; font-weight: 400; }
+    .heading { border: 0; padding: 0 0 1.6mm; break-inside: avoid; }
+    h1 { margin: 0 0 1.2mm; text-align: center; font-size: 15.5pt; font-weight: 700; }
+    .header-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; align-items: end; }
+    .meta { text-align: left; font-size: 11pt; font-weight: 700; }
+    .meta p, .store p { margin: 0 0 .55mm; overflow-wrap: anywhere; }
+    .meta .secondary { font-size: 10.5pt; font-weight: 700; }
+    .store { text-align: center; font-size: 11pt; font-weight: 700; }
+    .store-name { font-size: 13.5pt; font-weight: 700; }
+    .status { margin: 0 0 1.6mm; border: 1.8pt solid #000; padding: 1mm; text-align: center; font-weight: 700; }
+    .columns th { border: 1.8pt solid #000; padding: 1.3mm 1mm; font-size: 11.5pt; font-weight: 700; text-align: center; }
+    tbody td { border-left: 1.5pt dashed #000; border-right: 0; padding: .9mm 1.2mm; font-size: 11.5pt; font-weight: 700; vertical-align: top; overflow-wrap: anywhere; }
+    tbody td:first-child { border-left: 1.8pt solid #000; }
+    tbody td:last-child { border-right: 1.8pt solid #000; }
+    tbody tr:last-child td { border-bottom: 1.8pt solid #000; }
+    .item-row { height: 5mm; }
+    .number { text-align: left; font-variant-numeric: lining-nums tabular-nums; font-size: 11.5pt; font-weight: 700; }
     .center { text-align: center; }
-    .blank td { height: ${blankRows * 4.8}mm; padding: 0; }
-    .bottom { display: grid; grid-template-columns: 1fr 84mm; gap: 5mm; padding-top: 1.5mm;
+    .blank td { height: ${blankRows * 5}mm; padding: 0; }
+    .bottom { display: grid; grid-template-columns: 1fr 88mm; gap: 4mm; padding-top: 1.5mm;
       break-inside: avoid; page-break-inside: avoid; }
-    .policy { margin: 0; font-size: 10.5pt; font-weight: 700; overflow-wrap: anywhere; }
-    .totals { margin: 0; font-size: 10.5pt; font-weight: 700; }
+    .policy { margin: 0; font-size: 11pt; font-weight: 700; overflow-wrap: anywhere; }
+    .totals { margin: 0; font-size: 11pt; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
     .totals div { display: flex; flex-wrap: wrap; gap: 1mm; margin-bottom: .5mm; }
     .totals dt, .totals dd { margin: 0; }
     .totals dd { overflow-wrap: anywhere; }
-    .grand-total { font-weight: 700; }
-    .footnote { margin: 1.2mm 0 0; font-size: 10pt; }
+    .grand-total { font-size: 11.5pt; font-weight: 700; }
+    .footnote { margin: 1mm 0 0; font-size: 10.5pt; font-weight: 700; }
     ${NOTE_PRINT_STYLES}
     @media print {
       html { height: auto; }
       /* Content height avoids blank pages when the driver's printable form is shorter. */
-      body { width: ${width}; max-width: 100%; height: auto; min-height: 0; padding: 4.5mm 9mm; overflow: visible; }
+      body { width: ${width}; max-width: 100%; height: auto; min-height: 0; padding: 4mm 8mm; overflow: visible; }
     }
   </style></head><body>
   <header class="heading">
@@ -136,7 +136,7 @@ export function buildSalesNoteDocument(transaction: Transaction, settings: NoteS
       </div></div>
   </header>
   <table aria-label="Rincian nota penjualan">
-    <colgroup><col style="width:4.5%"><col style="width:12.5%"><col style="width:29%"><col style="width:15.5%"><col style="width:13%"><col style="width:5.5%"><col style="width:20%"></colgroup>
+    <colgroup><col style="width:4.5%"><col style="width:12.5%"><col style="width:28%"><col style="width:16.5%"><col style="width:13%"><col style="width:5.5%"><col style="width:20%"></colgroup>
     <thead>
     <tr class="columns"><th>No</th><th>Kode</th><th>Nama Barang</th><th>Harga</th><th>Potongan</th><th>Jml</th><th>Total</th></tr></thead>
     <tbody>${rows}${blankRows ? `<tr class="blank" aria-hidden="true">${"<td></td>".repeat(7)}</tr>` : ""}</tbody>
