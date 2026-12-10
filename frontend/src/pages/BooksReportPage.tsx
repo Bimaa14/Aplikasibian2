@@ -44,6 +44,7 @@ type MonthlyReport = {
   sisa_aset: number; stok_value: number; stok_basis: string; piutang_outstanding: number; hutang_outstanding: number;
   funding: { modal: FundingGroup; laba: FundingGroup };
   owner_summary: { owner: string; label: string; omzet: number; laba: number }[];
+  daily_breakdown?: { date: string; modal: number; laba: number; spooring: number; total: number; oli: number }[];
 };
 
 type TaxReport = {
@@ -200,6 +201,7 @@ function MonthlyView() {
             <Row label="Laba (tanpa oli / spooring)" value={formatIDR(q.data.store.laba)} />
             <Row label="Spooring" value={formatIDR(q.data.store.spooring)} />
             <Row label="Pendapatan oli (terpisah)" value={formatIDR(q.data.oli)} sub="Penjualan tunai dan pembayaran piutang oli" />
+            <Row label="Total pendapatan termasuk oli" value={formatIDR(q.data.omzet_bruto)} strong sub="Pendapatan REPORT + pendapatan oli" />
             <Row label="2. Pembayaran ke distributor" value={formatIDR(q.data.distributor_payment)} />
             <Row label="3. Semua pengeluaran tercatat" value={formatIDR(q.data.expenses_total)} sub={`Gaji ${formatIDR(q.data.gaji)} · pajak tercatat ${formatIDR(q.data.pajak_recorded)}`} />
             <Row label="Saldo modal setelah distributor" value={formatIDR(q.data.store.total_modal)} strong />
@@ -238,6 +240,65 @@ function MonthlyView() {
             </div>
             <p className="mt-2 px-1 text-[11px] text-muted-foreground">Pemilik mengikuti riwayat transaksi. Pembayaran piutang tanpa pemilik yang dapat dipastikan masuk "Belum ditandai". Retur membalik nilai pada tanggal retur.</p>
           </div>
+          {q.data.daily_breakdown && q.data.daily_breakdown.length > 0 && (
+            <div className="bk-panel min-w-0 p-3 xl:col-span-2" data-testid="monthly-daily-income">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
+                <div>
+                  <h2 className="section-heading font-heading text-lg font-semibold">Laporan Pendapatan {q.data.month_label}</h2>
+                  <p className="text-xs text-muted-foreground">Rincian harian modal, laba, spooring, total pendapatan REPORT, dan oli dalam satu bulan.</p>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                    <span className="text-muted-foreground">TOTAL</span>
+                    <p className="font-mono text-sm font-bold tabular-nums">{formatIDR(q.data.omzet)}</p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2">
+                    <span className="text-emerald-700 dark:text-emerald-300">OLI</span>
+                    <p className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{formatIDR(q.data.oli)}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="bk-table">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2} className="align-middle">Tanggal</th>
+                      <th colSpan={3} className="border-b border-border text-center">Jumlah</th>
+                      <th rowSpan={2} className="text-right align-middle">TOTAL</th>
+                      <th rowSpan={2} className="text-right align-middle">OLI</th>
+                    </tr>
+                    <tr>
+                      <th className="text-right">Modal</th>
+                      <th className="text-right">Laba</th>
+                      <th className="text-right">Spooring</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {q.data.daily_breakdown.map((d) => (
+                      <tr key={d.date} data-testid={`monthly-day-${d.date}`}>
+                        <td className="font-mono whitespace-nowrap">{d.date.split('-').reverse().join('/')}</td>
+                        <td className="text-right font-mono">{formatIDR(d.modal)}</td>
+                        <td className="text-right font-mono">{formatIDR(d.laba)}</td>
+                        <td className="text-right font-mono">{formatIDR(d.spooring)}</td>
+                        <td className="text-right font-mono font-semibold">{formatIDR(d.total)}</td>
+                        <td className="text-right font-mono">{formatIDR(d.oli)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-border bg-accent/60 font-semibold" data-testid="monthly-daily-income-total">
+                      <td>Total</td>
+                      <td className="text-right font-mono">{formatIDR(q.data.store.modal)}</td>
+                      <td className="text-right font-mono">{formatIDR(q.data.store.laba)}</td>
+                      <td className="text-right font-mono">{formatIDR(q.data.store.spooring)}</td>
+                      <td className="text-right font-mono">{formatIDR(q.data.omzet)}</td>
+                      <td className="text-right font-mono">{formatIDR(q.data.oli)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

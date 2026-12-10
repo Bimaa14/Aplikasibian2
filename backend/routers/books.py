@@ -4,6 +4,7 @@ Sumber data = `live_events()`. DAILY REPORT dan REPORT memakai rumus masing-masi
 Ringkasan per pemilik memisahkan nilai REPORT yang sudah diakui. Pajak estimasi
 ditampilkan terpisah; hanya pengeluaran pajak tercatat yang mengurangi laba.
 """
+import calendar
 import csv
 import io
 import asyncio
@@ -151,6 +152,34 @@ async def _owner_summary(month: str, events=None) -> list:
              "spooring": summaries[key]['spooring']} for key in OWNER_LABEL]
 
 
+def _daily_income_breakdown(month: str, month_events: list[dict]) -> list[dict]:
+    year_num, month_num = (int(part) for part in month.split("-"))
+    days_in_month = calendar.monthrange(year_num, month_num)[1]
+    by_day: dict[str, list[dict]] = {}
+    for event in month_events:
+        day = event.get("date", "")
+        if len(day) == 10 and day[:7] == month:
+            by_day.setdefault(day, []).append(event)
+    rows = []
+    for day_num in range(1, days_in_month + 1):
+        day_iso = f"{month}-{day_num:02d}"
+        day_events = by_day.get(day_iso, [])
+        rep = store_report(day_events, month)
+        day_oli = sum(
+            e["amount"] for e in day_events
+            if e["kind"] in ("cash_sale", "credit_payment") and (e.get("category") or "").upper() == "OIL"
+        )
+        rows.append({
+            "date": day_iso,
+            "modal": rep["modal"],
+            "laba": rep["laba"],
+            "spooring": rep["spooring"],
+            "total": rep["pendapatan"],
+            "oli": float(day_oli),
+        })
+    return rows
+
+
 async def _monthly_data(m: str) -> dict:
     events = await live_events()
     me = [e for e in events if e.get("date", "")[:7] == m]
@@ -201,6 +230,7 @@ async def _monthly_data(m: str) -> dict:
                                {"name": "Gaji karyawan", "amount": gaji}]},
         },
         "owner_summary": owner_summary,
+        "daily_breakdown": _daily_income_breakdown(m, me),
         "months_available": _months_from(events),
     }
 
@@ -316,6 +346,15 @@ async def monthly_csv(month: Optional[str] = Query(default=None)):
     ]
     for o in r["owner_summary"]:
         rows.append([o["label"], _rp(o["omzet"]), _rp(o["laba"])])
+    rows.extend([
+        [],
+        [f"Laporan Pendapatan {r['month_label']}"],
+        ["Tanggal", "Modal", "Laba", "Spooring", "TOTAL", "OLI"],
+    ])
+    for d in r["daily_breakdown"]:
+        dd = "/".join(reversed(d["date"].split("-")))
+        rows.append([dd, _rp(d["modal"]), _rp(d["laba"]), _rp(d["spooring"]), _rp(d["total"]), _rp(d["oli"])])
+    rows.append(["Total", _rp(r["store"]["modal"]), _rp(r["store"]["laba"]), _rp(r["store"]["spooring"]), _rp(r["omzet"]), _rp(r["oli"])])
     return _csv_response(rows, f"laporan-bulanan-{m}.csv")
 
 
